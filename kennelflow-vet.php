@@ -1,0 +1,97 @@
+<?php
+/**
+ * Plugin Name:       KennelFlow Vet
+ * Plugin URI:        https://wordpress.org/plugins/kennelflow-vet/
+ * Description:       Clinical foundation: patients, rooms, locations, and bookings with availability checks and REST API.
+ * Version:           0.1.0
+ * Requires at least: 6.2
+ * Tested up to:      7.0
+ * Requires PHP:      7.4
+ * Author:            LandTech Web Designs
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       kennelflow-vet
+ * Requires Plugins:  kennelflow-core
+ *
+ * @package KennelFlow_Vet
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'KENNELFLOW_VET_VERSION', '0.1.0' );
+define( 'KENNELFLOW_VET_PLUGIN_FILE', __FILE__ );
+define( 'KENNELFLOW_VET_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
+define( 'KENNELFLOW_VET_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
+define( 'KENNELFLOW_VET_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
+
+require_once KENNELFLOW_VET_PLUGIN_DIR . 'includes/class-kennelflow-vet-autoloader.php';
+
+KennelFlow_Vet_Autoloader::register();
+
+require_once KENNELFLOW_VET_PLUGIN_DIR . 'includes/functions-kennelflow-vet.php';
+require_once KENNELFLOW_VET_PLUGIN_DIR . 'includes/hook-aliases-kennelflow-vet.php';
+
+/**
+ * Returns the main plugin instance.
+ *
+ * @return KennelFlow_Vet_Plugin
+ */
+function kennelflow_vet() {
+	static $instance = null;
+	if ( null === $instance ) {
+		$instance = new KennelFlow_Vet_Plugin();
+	}
+	return $instance;
+}
+
+/**
+ * Boot only when KennelFlow Core (Hub) is active.
+ *
+ * @return void
+ */
+function kennelflow_vet_load() {
+	if ( ! kfvet_hub_core_is_active() ) {
+		add_action( 'admin_notices', 'kennelflow_vet_notice_kf_core_required' );
+		return;
+	}
+
+	add_action( 'init', 'kennelflow_vet_boot', 1 );
+}
+
+/**
+ * @return void
+ */
+function kennelflow_vet_boot() {
+	static $done = false;
+	if ( $done ) {
+		return;
+	}
+	$done = true;
+
+	kennelflow_vet()->init();
+}
+add_action( 'plugins_loaded', 'kennelflow_vet_register_dismissible_admin_notices', 4 );
+add_action( 'plugins_loaded', 'kennelflow_vet_load', 5 );
+
+/**
+ * Admin notice when KennelFlow Core is missing.
+ *
+ * @return void
+ */
+function kennelflow_vet_notice_kf_core_required() {
+	if ( ! current_user_can( 'activate_plugins' ) ) {
+		return;
+	}
+	if ( kfvet_hub_core_is_active() ) {
+		return;
+	}
+
+	kennelflow_vet_render_dismissible_admin_notice(
+		'notice-error',
+		'core-required',
+		__( 'KennelFlow Vet requires KennelFlow Core to be installed and active.', 'kennelflow-vet' )
+	);
+}
+
+register_activation_hook( KENNELFLOW_VET_PLUGIN_FILE, array( 'KennelFlow_Vet_Plugin', 'activate' ) );
+register_deactivation_hook( KENNELFLOW_VET_PLUGIN_FILE, array( 'KennelFlow_Vet_Plugin', 'deactivate' ) );

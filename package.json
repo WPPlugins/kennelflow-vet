@@ -1,0 +1,36 @@
+{
+	"name": "kennelflow-vet-assets",
+	"private": true,
+	"scripts": {
+		"build:esbuild": "node scripts/build-assets.mjs",
+		"build:vite:ai": "vite build --config vite.ai-dictation.config.js",
+		"build:vite:dicom": "vite build --config vite.dicom.config.js",
+		"build:vite": "npm run build:vite:ai && npm run build:vite:dicom",
+		"build": "npm run build:esbuild && npm run build:vite",
+		"build:all": "npm run build",
+		"watch": "node scripts/build-assets.mjs --watch",
+		"watch:esbuild": "node scripts/build-assets.mjs --watch",
+		"watch:vite:ai": "vite build --config vite.ai-dictation.config.js --watch",
+		"watch:vite:dicom": "vite build --config vite.dicom.config.js --watch"
+	},
+	"dependencies": {
+		"@fullcalendar/core": "^6.1.15",
+		"@fullcalendar/daygrid": "^6.1.15",
+		"@fullcalendar/interaction": "^6.1.15",
+		"@fullcalendar/list": "^6.1.15",
+		"@fullcalendar/react": "^6.1.15",
+		"@fullcalendar/timegrid": "^6.1.15",
+		"react": "^18.3.1",
+		"react-dom": "^18.3.1"
+	},
+	"devDependencies": {
+		"@cornerstonejs/core": "^4.22.13",
+		"@cornerstonejs/dicom-image-loader": "^4.22.13",
+		"@types/react": "^18.3.12",
+		"@types/react-dom": "^18.3.1",
+		"@vitejs/plugin-react": "^4.4.1",
+		"esbuild": "^0.24.2",
+		"typescript": "^5.7.2",
+		"vite": "^5.4.19"
+	}
+}
