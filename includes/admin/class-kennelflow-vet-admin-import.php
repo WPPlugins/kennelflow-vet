@@ -68,32 +68,24 @@ class KennelFlow_Vet_Admin_Import {
 		delete_transient( $key );
 
 		if ( ! empty( $res['error'] ) ) {
-			kennelflow_vet_render_dismissible_admin_notice(
-				'notice-error',
-				'import-result-error',
-				(string) $res['error']
-			);
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( (string) $res['error'] ) . '</p></div>';
 			return;
 		}
 
 		$dry = ! empty( $res['dry_run'] );
 		if ( $dry ) {
-			kennelflow_vet_render_dismissible_admin_notice(
-				'notice-info',
-				'import-result-dry-run',
-				__( 'Dry run completed (no data was saved).', 'kennelflow-vet' )
-			);
+			echo '<div class="notice notice-info is-dismissible"><p>';
+			esc_html_e( 'Dry run completed (no data was saved).', 'kennelflow-vet' );
+			echo '</p></div>';
 		} else {
-			kennelflow_vet_render_dismissible_admin_notice(
-				'notice-success',
-				'import-result-finished',
-				__( 'Import finished.', 'kennelflow-vet' )
-			);
+			echo '<div class="notice notice-success is-dismissible"><p>';
+			esc_html_e( 'Import finished.', 'kennelflow-vet' );
+			echo '</p></div>';
 		}
 
-		if ( ! empty( $res['stats'] ) && is_array( $res['stats'] ) && kennelflow_vet_begin_dismissible_admin_notice( 'notice-info', 'import-result-summary' ) ) {
+		if ( ! empty( $res['stats'] ) && is_array( $res['stats'] ) ) {
 			$s = $res['stats'];
-			echo '<p><strong>' . esc_html__( 'Summary', 'kennelflow-vet' ) . '</strong></p><ul style="list-style:disc;padding-left:20px;">';
+			echo '<div class="notice notice-info is-dismissible"><p><strong>' . esc_html__( 'Summary', 'kennelflow-vet' ) . '</strong></p><ul style="list-style:disc;padding-left:20px;">';
 			printf(
 				'<li>%s</li>',
 				esc_html(
@@ -165,7 +157,7 @@ class KennelFlow_Vet_Admin_Import {
 				}
 				echo '</ul>';
 			}
-			kennelflow_vet_end_dismissible_admin_notice();
+			echo '</div>';
 		}
 	}
 
@@ -319,7 +311,8 @@ class KennelFlow_Vet_Admin_Import {
 			exit;
 		}
 
-		$dry = isset( $_POST['kennelflow_vet_dry_run'] ) && '1' === $_POST['kennelflow_vet_dry_run'];
+		$dry_raw = isset( $_POST['kennelflow_vet_dry_run'] ) ? sanitize_text_field( wp_unslash( $_POST['kennelflow_vet_dry_run'] ) ) : '';
+		$dry     = ( '1' === $dry_raw );
 
 		if ( ! $dry && ! current_user_can( 'create_users' ) ) {
 			wp_die( esc_html__( 'You need permission to create users to run a live import.', 'kennelflow-vet' ) );
@@ -405,7 +398,7 @@ class KennelFlow_Vet_Admin_Import {
 		$err = isset( $_GET['kennelflow_vet_import_err'] ) ? sanitize_key( wp_unslash( $_GET['kennelflow_vet_import_err'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		if ( '' !== $err ) {
-			echo '<div class="notice notice-error"><p>';
+			echo '<div class="notice notice-error is-dismissible"><p>';
 			if ( 'expired' === $err ) {
 				esc_html_e( 'Upload expired. Please upload your CSV again.', 'kennelflow-vet' );
 			} else {
@@ -422,7 +415,7 @@ class KennelFlow_Vet_Admin_Import {
 			</p>
 
 			<?php if ( $force_dry ) : ?>
-				<div class="notice notice-warning"><p>
+				<div class="notice notice-warning inline"><p>
 					<?php esc_html_e( 'Your account can preview imports (dry run) only. A live import requires permission to create users.', 'kennelflow-vet' ); ?>
 				</p></div>
 			<?php endif; ?>

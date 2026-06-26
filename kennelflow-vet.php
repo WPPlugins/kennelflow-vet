@@ -3,10 +3,10 @@
  * Plugin Name:       KennelFlow Vet
  * Plugin URI:        https://wordpress.org/plugins/kennelflow-vet/
  * Description:       Clinical foundation: patients, rooms, locations, and bookings with availability checks and REST API.
- * Version:           0.1.0
+ * Version:           0.1.2
  * Requires at least: 6.2
- * Tested up to:      7.0
  * Requires PHP:      7.4
+ * Tested up to:      7.0
  * Author:            LandTech Web Designs
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'KENNELFLOW_VET_VERSION', '0.1.0' );
+define( 'KENNELFLOW_VET_VERSION', '0.1.2' );
 define( 'KENNELFLOW_VET_PLUGIN_FILE', __FILE__ );
 define( 'KENNELFLOW_VET_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KENNELFLOW_VET_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -50,7 +50,7 @@ function kennelflow_vet() {
  * @return void
  */
 function kennelflow_vet_load() {
-	if ( ! kfvet_hub_core_is_active() ) {
+	if ( ! defined( 'LTKF_CORE_VERSION' ) ) {
 		add_action( 'admin_notices', 'kennelflow_vet_notice_kf_core_required' );
 		return;
 	}
@@ -70,7 +70,6 @@ function kennelflow_vet_boot() {
 
 	kennelflow_vet()->init();
 }
-add_action( 'plugins_loaded', 'kennelflow_vet_register_dismissible_admin_notices', 4 );
 add_action( 'plugins_loaded', 'kennelflow_vet_load', 5 );
 
 /**
@@ -82,14 +81,13 @@ function kennelflow_vet_notice_kf_core_required() {
 	if ( ! current_user_can( 'activate_plugins' ) ) {
 		return;
 	}
-	if ( kfvet_hub_core_is_active() ) {
+	if ( defined( 'LTKF_CORE_VERSION' ) ) {
 		return;
 	}
 
-	kennelflow_vet_render_dismissible_admin_notice(
-		'notice-error',
-		'core-required',
-		__( 'KennelFlow Vet requires KennelFlow Core to be installed and active.', 'kennelflow-vet' )
+	printf(
+		'<div class="notice notice-error is-dismissible"><p>%s</p></div>',
+		esc_html__( 'KennelFlow Vet requires KennelFlow Core to be installed and active.', 'kennelflow-vet' )
 	);
 }
 

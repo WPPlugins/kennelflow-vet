@@ -20,7 +20,8 @@ class KennelFlow_Vet_Plugin {
 	public function init() {
 		KennelFlow_Vet_Admin_Legacy_Urls::init();
 		KennelFlow_Vet_Roles::register_roles();
-		KennelFlow_Vet_Roles::register_dropdown_cache_hooks();
+
+		KennelFlow_Vet_Boarding_Commerce::init();
 
 		add_action( 'init', array( 'KennelFlow_Vet_Install', 'maybe_upgrade' ), 2 );
 		if ( is_admin() ) {
@@ -40,10 +41,6 @@ class KennelFlow_Vet_Plugin {
 		KennelFlow_Vet_Ajax::register_hooks();
 		KennelFlow_Vet_Frontend::init();
 		KennelFlow_Vet_Portal_Prescriptions::init();
-		if ( is_admin() ) {
-			KennelFlow_Vet_Admin_AI_Dictation::init();
-			KennelFlow_Vet_Admin_AI_Settings::init();
-		}
 		add_action( 'init', array( $this, 'register_content' ), 5 );
 		add_action( 'rest_api_init', array( $this, 'register_rest' ) );
 		// admin_menu runs before admin_init; register submenus here so Calendar and EMR screens appear.
@@ -56,14 +53,14 @@ class KennelFlow_Vet_Plugin {
 		add_action( 'admin_init', array( $this, 'boot_admin' ) );
 
 		/**
-		 * Fires after KennelFlow Vet registers core hooks.
+		 * Fires after Vet Press registers core hooks.
 		 *
 		 * @since 0.1.0
 		 */
 		kennelflow_vet_do_action( 'init' );
 
 		/**
-		 * Fires when the KennelFlow Vet add-on is ready.
+		 * Fires when the KennelFlow Vet add-on is ready (after init textdomain; replaces former plugins_loaded priority 99).
 		 *
 		 * @since 0.1.0
 		 */
@@ -113,14 +110,14 @@ class KennelFlow_Vet_Plugin {
 		$boarding = new KennelFlow_Vet_REST_Boarding_Controller();
 		$boarding->register_routes();
 
+		$lab_integration = new KennelFlow_Vet_REST_Lab_Integration_Controller();
+		$lab_integration->register_routes();
+
 		$ai = new KennelFlow_Vet_REST_AI_Controller();
 		$ai->register_routes();
 
-		$lab = new KennelFlow_Vet_REST_Lab_Integration_Controller();
-		$lab->register_routes();
-
 		/**
-		 * Fires after KennelFlow Vet registers REST routes.
+		 * Fires after Vet Press registers REST routes.
 		 *
 		 * @since 0.1.0
 		 */
@@ -134,7 +131,7 @@ class KennelFlow_Vet_Plugin {
 	 */
 	public function boot_admin() {
 		/**
-		 * Fires after KennelFlow Vet admin is bootstrapped.
+		 * Fires after Vet Press admin is bootstrapped.
 		 *
 		 * @since 0.1.0
 		 */
@@ -148,18 +145,21 @@ class KennelFlow_Vet_Plugin {
 	 */
 	public static function activate() {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+		if ( function_exists( 'kennelflow_vet_load_textdomain' ) ) {
+			kennelflow_vet_load_textdomain();
+		}
+
 		if ( ! is_plugin_active( 'kennelflow-core/kennelflow-core.php' ) ) {
 			deactivate_plugins( KENNELFLOW_VET_PLUGIN_BASENAME, true );
-			// Plain English only: translations load at init; activation runs before textdomain is available (WP 6.7+).
 			wp_die(
-				esc_html( 'KennelFlow Vet requires KennelFlow Core. Please install and activate KennelFlow Core first.' ),
-				esc_html( 'Plugin dependency' ),
+				esc_html__( 'KennelFlow Vet requires KennelFlow Core. Please install and activate KennelFlow Core first.', 'kennelflow-vet' ),
+				esc_html__( 'Plugin dependency', 'kennelflow-vet' ),
 				array( 'back_link' => true )
 			);
 		}
 
 		KennelFlow_Vet_Roles::register_roles();
-		KennelFlow_Vet_Capabilities::register_roles();
 		KennelFlow_Vet_Install::install();
 		KennelFlow_Vet_Post_Types::register();
 		KennelFlow_Vet_Cron::maybe_schedule();

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 
 declare global {
 	interface Window {
-		kfvetFacilitySettings?: {
+		kennelflowVetFacilitySettings?: {
 			restUrl: string;
 			nonce: string;
 			canEdit: boolean;
@@ -61,7 +61,7 @@ export function FacilitySettingsApp(): React.ReactElement {
 		nonce: '',
 		canEdit: false,
 		locationsAdminUrl: '',
-		...(typeof window !== 'undefined' ? window.kfvetFacilitySettings : undefined),
+		...(typeof window !== 'undefined' ? window.kennelflowVetFacilitySettings : undefined),
 	};
 	const canEdit = !!cfg.canEdit;
 

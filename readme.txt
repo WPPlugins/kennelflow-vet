@@ -4,7 +4,7 @@ Tags: pets, veterinary, clinic, bookings
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.1.0
+Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,6 +18,13 @@ Primary development and listings use the WordPress.org profile **[@brelandr](htt
 
 **Human-readable JavaScript/CSS source (Guideline 4):** Every release includes the unminified sources under **assets/src/** (see **assets/src/README.txt** for the dist-to-source map). Built files under **assets/dist/** are generated via **npm run build** (esbuild + Vite). The DICOM viewer bundles **Cornerstone3D** into **assets/dist/dicom-viewer.js**. Public source: https://github.com/brelandr/kennelflow-vet — see Developer notes for rebuild steps.
 
+== Try It Live - Preview This Plugin Instantly ==
+
+Preview KennelFlow Vet in WordPress Playground: the blueprint installs **KennelFlow Core** and **KennelFlow Vet** from WordPress.org, seeds demo pets and an owner portal, adds a **Book a Vet Visit** page with `[kennelflow_vet_booking]`, and opens the **Vet calendar** in wp-admin. Log in as **admin** / **password** (demo owner: **demoowner** / **password**).
+
+[Preview on WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/brelandr/kennelflow-vet/main/blueprint.json)
+
+The blueprint ships as `blueprint.json` and `assets/blueprints/blueprint.json`. WordPress.org also serves a copy from plugin SVN for directory live preview.
 
 == Installation ==
 
@@ -93,6 +100,14 @@ The bundled UI loads these runtime OSS libraries straight from the emitted JavaS
 
 esbuild, Vite, TypeScript, and **@vitejs/plugin-react** are build-time-only developer dependencies.
 
+= Admin JavaScript (plain, non-compiled) =
+
+The following scripts under **assets/js/** are plain, human-readable JavaScript — no build step required:
+
+* **assets/js/admin-ajax.js** — AJAX helpers used across the admin EMR interface
+* **assets/js/admin-emr-confirm.js** — Confirmation dialog for destructive EMR actions
+* **assets/js/admin-emr-pet-search.js** — Pet search autocomplete for EMR admin pages
+
 == External Services ==
 
 This plugin avoids silent network calls beyond what WordPress administrators explicitly configure.
@@ -128,6 +143,9 @@ Data received: JSON lab result payloads (patient identifiers and result rows as 
 The plugin stores clinical and booking data in your WordPress database and media library per your configuration. Review your site privacy policy and any other active plugins for how data is shared.
 
 == Changelog ==
+
+= 0.1.2 =
+* Fix Vet calendar and Facility rules admin screens not mounting (React mount element and localized config names now match PHP).
 
 = 0.1.0 =
 * Initial release on WordPress.org.

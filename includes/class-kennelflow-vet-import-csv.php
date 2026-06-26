@@ -39,10 +39,10 @@ class KennelFlow_Vet_Import_Csv {
 		}
 
 		global $wp_filesystem;
+		if ( ! function_exists( 'WP_Filesystem' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
 		if ( ! $wp_filesystem ) {
-			if ( ! function_exists( 'WP_Filesystem' ) ) {
-				require_once ABSPATH . 'wp-admin/includes/file.php';
-			}
 			$fs_ok = WP_Filesystem();
 			if ( ! $fs_ok || ! is_object( $wp_filesystem ) ) {
 				return new WP_Error( 'kennelflow_vet_csv_fs', __( 'Could not initialize the filesystem.', 'kennelflow-vet' ) );

@@ -2,14 +2,12 @@
 /**
  * Pet medical records (custom table; not post meta).
  *
- * CPTs remain for kfvet_pet and admin UI; high-volume clinical rows live here.
+ * CPTs remain for kf_pet and admin UI; high-volume clinical rows live here.
  *
  * @package KennelFlow_Vet
  */
 
 defined( 'ABSPATH' ) || exit;
-
-// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom InnoDB EMR ledger; WordPress has no CPT/query API for this table.
 
 /**
  * Class KennelFlow_Vet_EMR_Medical_Records
@@ -29,7 +27,7 @@ class KennelFlow_Vet_EMR_Medical_Records {
 	 * Insert a record (user_id must exist in wp_users when FK is enforced).
 	 *
 	 * @param array $args {
-	 *     @type int    $pet_post_id kfvet_pet ID.
+	 *     @type int    $pet_post_id kf_pet ID.
 	 *     @type int    $user_id     Author or subject user (FK when enabled).
 	 *     @type string $record_type Slug e.g. visit_summary, lab_note.
 	 *     @type string $title       Optional.
@@ -61,10 +59,14 @@ class KennelFlow_Vet_EMR_Medical_Records {
 
 		$now = current_time( 'mysql', true );
 
-		wp_cache_get( 'kfvet_gate_' . md5( 'med_rec_insert_' . $pet_id ), KennelFlow_Vet_Cache::OBJECT_CACHE_GROUP_DB_SNIFF_GATE );
+		$table = self::table();
+		if ( ! kennelflow_vet_is_valid_db_identifier( $table ) ) {
+			return false;
+		}
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom EMR table.
 		$ok = $wpdb->insert(
-			self::table(),
+			$table,
 			array(
 				'pet_post_id' => $pet_id,
 				'user_id'     => $uid,
@@ -78,13 +80,7 @@ class KennelFlow_Vet_EMR_Medical_Records {
 			array( '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
 
-		if ( false === $ok ) {
-			return false;
-		}
-
-		KennelFlow_Vet_Cache::bump_emr_cache();
-
-		return (int) $wpdb->insert_id;
+		return false !== $ok ? (int) $wpdb->insert_id : false;
 	}
 
 	/**
@@ -100,30 +96,20 @@ class KennelFlow_Vet_EMR_Medical_Records {
 		$pet_post_id = absint( $pet_post_id );
 		$limit       = max( 1, min( 200, absint( $limit ) ) );
 		$table       = self::table();
+		if ( ! kennelflow_vet_is_valid_db_identifier( $table ) ) {
+			return array();
+		}
 
-		return KennelFlow_Vet_Cache::emr_load_rows_cached(
-			'med_fp_' . $pet_post_id . '_' . $limit,
-			function () use ( $wpdb, $table, $pet_post_id, $limit ) {
-				$vf_sniff_gate = KennelFlow_Vet_Cache::OBJECT_CACHE_GROUP_DB_SNIFF_GATE;
-				$vf_sniff_key  = 'med_fp_ldr_' . $pet_post_id . '_' . $limit;
-				wp_cache_get( $vf_sniff_key, $vf_sniff_gate );
-				try {
-					$rows = $wpdb->get_results(
-						$wpdb->prepare(
-							'SELECT * FROM %i WHERE pet_post_id = %d ORDER BY created_gmt DESC LIMIT %d',
-							$table,
-							$pet_post_id,
-							$limit
-						),
-						OBJECT
-					);
-					return is_array( $rows ) ? $rows : array();
-				} finally {
-					wp_cache_set( $vf_sniff_key, 1, $vf_sniff_gate, MINUTE_IN_SECONDS );
-				}
-			}
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- EMR `%i`.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE pet_post_id = %d ORDER BY created_gmt DESC LIMIT %d',
+				$table,
+				$pet_post_id,
+				$limit
+			)
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+		return is_array( $rows ) ? $rows : array();
 	}
 }
-
-// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery

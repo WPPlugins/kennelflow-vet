@@ -8,7 +8,7 @@ import type { EventInput } from '@fullcalendar/core';
 
 declare global {
 	interface Window {
-		kfvetCalendar?: {
+		kennelflowVetCalendar?: {
 			restUrl: string;
 			nonce: string;
 		};
@@ -29,7 +29,7 @@ export function AdminCalendarApp(): React.ReactElement {
 	const cfg = {
 		restUrl: '',
 		nonce: '',
-		...(typeof window !== 'undefined' ? window.kfvetCalendar : undefined),
+		...(typeof window !== 'undefined' ? window.kennelflowVetCalendar : undefined),
 	};
 
 	const eventSource = useMemo(
@@ -40,12 +40,14 @@ export function AdminCalendarApp(): React.ReactElement {
 				failureCallback: (err: Error) => void
 			) => {
 				try {
+					const startUtc = rangeToUtcMysql(info.startStr);
+					const endUtc = rangeToUtcMysql(info.endStr);
 					const url =
 						cfg.restUrl +
 						'?start=' +
-						encodeURIComponent(info.startStr) +
+						encodeURIComponent(startUtc) +
 						'&end=' +
-						encodeURIComponent(info.endStr);
+						encodeURIComponent(endUtc);
 					const res = await fetch(url, {
 						credentials: 'same-origin',
 						headers: {
@@ -94,4 +96,9 @@ function mysqlUtcToIso(gmt: string): string {
 	if (!gmt) return '';
 	const normalized = gmt.includes('T') ? gmt.replace('T', ' ') : gmt;
 	return normalized.replace(' ', 'T') + 'Z';
+}
+
+/** Match REST `start` / `end` query params (Y-m-d H:i:s UTC). */
+function rangeToUtcMysql(value: string): string {
+	return new Date(value).toISOString().slice(0, 19).replace('T', ' ');
 }

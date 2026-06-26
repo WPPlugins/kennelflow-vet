@@ -154,7 +154,7 @@ class KennelFlow_Vet_Admin_DICOM {
 	}
 
 	/**
-	 * Cornerstone (CDN) + viewer bundle on kf_pet edit screens.
+	 * DICOM viewer bundle on kf_pet edit screens.
 	 *
 	 * @param string $hook_suffix Current admin screen.
 	 * @return void
@@ -183,10 +183,9 @@ class KennelFlow_Vet_Admin_DICOM {
 			add_action(
 				'admin_notices',
 				static function () {
-					kennelflow_vet_render_dismissible_admin_notice(
-						'notice-warning',
-						'dicom-viewer-assets-missing',
-						__( 'DICOM viewer assets are missing. From the kennelflow-vet plugin folder run: npm ci && npm run build', 'kennelflow-vet' )
+					printf(
+						'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
+						esc_html__( 'DICOM viewer assets are missing. From the kennelflow-vet plugin folder run: npm ci && npm run build', 'kennelflow-vet' )
 					);
 				}
 			);

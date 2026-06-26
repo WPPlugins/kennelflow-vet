@@ -41,10 +41,9 @@ class KennelFlow_Vet_REST_Facility_Settings_Controller extends WP_REST_Controlle
 					'permission_callback' => array( $this, 'permissions_edit' ),
 					'args'                => array(
 						'locations' => array(
-							'description'       => __( 'Map of location term ID to settings object.', 'kennelflow-vet' ),
-							'type'              => 'object',
-							'required'          => true,
-							'sanitize_callback' => array( $this, 'sanitize_facility_locations_param' ),
+							'description' => __( 'Map of location term ID to settings object.', 'kennelflow-vet' ),
+							'type'        => 'object',
+							'required'    => true,
 						),
 					),
 				),
@@ -76,24 +75,6 @@ class KennelFlow_Vet_REST_Facility_Settings_Controller extends WP_REST_Controlle
 	}
 
 	/**
-	 * Ensure PUT bodies decode to an associative array map before `update_items()` iterates IDs.
-	 *
-	 * Malformed payloads become empty arrays and fail downstream validation (`Expected JSON object with "locations"`).
-	 *
-	 * @param mixed $value Parsed JSON-decoded REST argument.
-	 * @return array<string, mixed>
-	 */
-	public function sanitize_facility_locations_param( $value ) {
-		if ( is_array( $value ) ) {
-			return $value;
-		}
-		if ( is_object( $value ) ) {
-			return (array) $value;
-		}
-		return array();
-	}
-
-	/**
 	 * GET /facility-settings
 	 *
 	 * @param WP_REST_Request $request Request.
@@ -101,19 +82,9 @@ class KennelFlow_Vet_REST_Facility_Settings_Controller extends WP_REST_Controlle
 	 */
 	public function get_items( $request ) {
 		unset( $request );
-
-		$bust_fs  = KennelFlow_Vet_Cache::get_facility_settings_bust();
-		$bust_loc = KennelFlow_Vet_Cache::get_locations_bust();
-		$tkey     = 'kfvet_rest_facility_' . $bust_fs . '_' . $bust_loc;
-
-		$cached = get_transient( $tkey );
-		if ( false !== $cached && is_array( $cached ) && isset( $cached['locations'], $cached['timezone_choices'] ) ) {
-			return rest_ensure_response( $cached );
-		}
-
 		$terms = get_terms(
 			array(
-				'taxonomy'   => 'kfvet_location',
+				'taxonomy'   => 'kennelflow_vet_location',
 				'hide_empty' => false,
 			)
 		);
@@ -136,12 +107,12 @@ class KennelFlow_Vet_REST_Facility_Settings_Controller extends WP_REST_Controlle
 			);
 		}
 
+		$tz_list = timezone_identifiers_list( DateTimeZone::ALL_WITH_BC );
+
 		$data = array(
 			'locations'        => $locations,
-			'timezone_choices' => KennelFlow_Vet_Cache::get_timezone_identifiers_cached(),
+			'timezone_choices' => is_array( $tz_list ) ? $tz_list : array(),
 		);
-
-		set_transient( $tkey, $data, KennelFlow_Vet_Cache::TRANSIENT_TTL );
 
 		return rest_ensure_response( $data );
 	}
@@ -153,17 +124,17 @@ class KennelFlow_Vet_REST_Facility_Settings_Controller extends WP_REST_Controlle
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function update_items( $request ) {
-		$locations_map = $request->get_param( 'locations' );
-		if ( ! is_array( $locations_map ) || empty( $locations_map ) ) {
+		$params = $request->get_json_params();
+		if ( ! is_array( $params ) || empty( $params['locations'] ) || ! is_array( $params['locations'] ) ) {
 			return new WP_Error(
-				'kfvet_facility_bad_payload',
+				'kennelflow_vet_facility_bad_payload',
 				__( 'Expected JSON object with a "locations" map.', 'kennelflow-vet' ),
 				array( 'status' => 400 )
 			);
 		}
 
 		$updated = array();
-		foreach ( $locations_map as $id => $payload ) {
+		foreach ( $params['locations'] as $id => $payload ) {
 			$tid = absint( $id );
 			if ( $tid < 1 ) {
 				continue;
@@ -185,11 +156,11 @@ class KennelFlow_Vet_REST_Facility_Settings_Controller extends WP_REST_Controlle
 		 *
 		 * @param array<string,array> $updated Sanitized settings per location ID string.
 		 */
-		do_action( 'kfvet_facility_settings_saved', $updated );
+		do_action( 'kennelflow_vet_facility_settings_saved', $updated );
 
 		$terms_after = get_terms(
 			array(
-				'taxonomy'   => 'kfvet_location',
+				'taxonomy'   => 'kennelflow_vet_location',
 				'hide_empty' => false,
 			)
 		);

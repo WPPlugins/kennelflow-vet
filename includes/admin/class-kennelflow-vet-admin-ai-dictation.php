@@ -53,10 +53,9 @@ class KennelFlow_Vet_Admin_AI_Dictation {
 			add_action(
 				'admin_notices',
 				static function () {
-					kennelflow_vet_render_dismissible_admin_notice(
-						'notice-warning',
-						'ai-dictation-assets-missing',
-						__( 'AI dictation assets are missing. From the kennelflow-vet plugin folder run: npm ci && npm run build', 'kennelflow-vet' )
+					printf(
+						'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
+						esc_html__( 'AI dictation assets are missing. From the kennelflow_vet plugin folder run: npm install && npm run build', 'kennelflow-vet' )
 					);
 				}
 			);

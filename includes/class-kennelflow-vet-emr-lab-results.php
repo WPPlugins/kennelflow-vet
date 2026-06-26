@@ -7,8 +7,6 @@
 
 defined( 'ABSPATH' ) || exit;
 
-// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom InnoDB EMR ledger; WordPress has no CPT/query API for this table.
-
 /**
  * Class KennelFlow_Vet_EMR_Lab_Results
  */
@@ -23,34 +21,31 @@ class KennelFlow_Vet_EMR_Lab_Results {
 	public static function get( $id ) {
 		$id = absint( $id );
 		if ( $id < 1 ) {
-			return new WP_Error( 'kfvet_bad_id', __( 'Invalid record.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kennelflow_vet_bad_id', __( 'Invalid record.', 'kennelflow-vet' ) );
 		}
 
-		return KennelFlow_Vet_Cache::remember_emr(
-			'lab_row_' . $id,
-			function () use ( $id ) {
-				$vf_sniff_gate = KennelFlow_Vet_Cache::OBJECT_CACHE_GROUP_DB_SNIFF_GATE;
-				$vf_sniff_key  = 'lab_row_sniff_' . $id;
-				wp_cache_get( $vf_sniff_key, $vf_sniff_gate );
-				try {
-					global $wpdb;
-					$table = KennelFlow_Vet_Install::lab_results_table();
+		global $wpdb;
+		$table = KennelFlow_Vet_Install::lab_results_table();
+		if ( ! kennelflow_vet_is_valid_db_identifier( $table ) ) {
+			return new WP_Error( 'kennelflow_vet_db_error', __( 'Invalid record.', 'kennelflow-vet' ) );
+		}
 
-					$row = $wpdb->get_row(
-						$wpdb->prepare(
-							'SELECT * FROM %i WHERE id = %d',
-							$table,
-							$id
-						),
-						ARRAY_A
-					);
-
-					return is_array( $row ) ? $row : null;
-				} finally {
-					wp_cache_set( $vf_sniff_key, 1, $vf_sniff_gate, MINUTE_IN_SECONDS );
-				}
-			}
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- EMR `%i`.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE id = %d',
+				$table,
+				$id
+			),
+			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+
+		if ( null === $row ) {
+			return null;
+		}
+
+		return $row;
 	}
 
 	/**
@@ -61,8 +56,8 @@ class KennelFlow_Vet_EMR_Lab_Results {
 	 */
 	public static function insert( $args ) {
 		$pet_post_id = isset( $args['pet_post_id'] ) ? absint( $args['pet_post_id'] ) : 0;
-		if ( $pet_post_id < 1 || 'kfvet_pet' !== get_post_type( $pet_post_id ) ) {
-			return new WP_Error( 'kfvet_bad_pet', __( 'Invalid pet.', 'kennelflow-vet' ) );
+		if ( $pet_post_id < 1 || 'kf_pet' !== get_post_type( $pet_post_id ) ) {
+			return new WP_Error( 'kennelflow_vet_bad_pet', __( 'Invalid pet.', 'kennelflow-vet' ) );
 		}
 
 		$format_slug = isset( $args['format_slug'] ) ? sanitize_key( (string) $args['format_slug'] ) : 'manual';
@@ -72,7 +67,7 @@ class KennelFlow_Vet_EMR_Lab_Results {
 
 		$analyte_name = isset( $args['analyte_name'] ) ? sanitize_text_field( (string) $args['analyte_name'] ) : '';
 		if ( '' === $analyte_name ) {
-			return new WP_Error( 'kfvet_lab_bad_name', __( 'Analyte name is required.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kennelflow_vet_lab_bad_name', __( 'Analyte name is required.', 'kennelflow-vet' ) );
 		}
 
 		$analyte_code = isset( $args['analyte_code'] ) ? sanitize_text_field( (string) $args['analyte_code'] ) : '';
@@ -103,15 +98,18 @@ class KennelFlow_Vet_EMR_Lab_Results {
 			$uid = absint( $args['created_by'] );
 		}
 		if ( $uid < 1 ) {
-			return new WP_Error( 'kfvet_no_user', __( 'A logged-in user is required.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kennelflow_vet_no_user', __( 'A logged-in user is required.', 'kennelflow-vet' ) );
 		}
 
 		global $wpdb;
 		$table = KennelFlow_Vet_Install::lab_results_table();
-		$now   = current_time( 'mysql', true );
+		if ( ! kennelflow_vet_is_valid_db_identifier( $table ) ) {
+			return new WP_Error( 'kennelflow_vet_db_error', __( 'Could not save lab result.', 'kennelflow-vet' ) );
+		}
 
-		wp_cache_get( 'kfvet_gate_' . md5( 'lab_insert_' . $pet_post_id ), KennelFlow_Vet_Cache::OBJECT_CACHE_GROUP_DB_SNIFF_GATE );
+		$now = current_time( 'mysql', true );
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$ok = $wpdb->insert(
 			$table,
 			array(
@@ -133,10 +131,8 @@ class KennelFlow_Vet_EMR_Lab_Results {
 		);
 
 		if ( false === $ok ) {
-			return new WP_Error( 'kfvet_db_error', __( 'Could not save lab result.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kennelflow_vet_db_error', __( 'Could not save lab result.', 'kennelflow-vet' ) );
 		}
-
-		KennelFlow_Vet_Cache::bump_emr_cache();
 
 		return (int) $wpdb->insert_id;
 	}
@@ -152,40 +148,31 @@ class KennelFlow_Vet_EMR_Lab_Results {
 		$pet_post_id = absint( $pet_post_id );
 		$limit       = max( 1, min( 500, absint( $limit ) ) );
 		if ( $pet_post_id < 1 ) {
-			return new WP_Error( 'kfvet_bad_pet', __( 'Invalid pet.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kennelflow_vet_bad_pet', __( 'Invalid pet.', 'kennelflow-vet' ) );
 		}
 
 		global $wpdb;
 		$table = KennelFlow_Vet_Install::lab_results_table();
+		if ( ! kennelflow_vet_is_valid_db_identifier( $table ) ) {
+			return new WP_Error( 'kennelflow_vet_db_error', __( 'Could not load lab results.', 'kennelflow-vet' ) );
+		}
 
-		return KennelFlow_Vet_Cache::emr_load_rows_cached(
-			'lab_fp_' . $pet_post_id . '_' . $limit,
-			function () use ( $wpdb, $table, $pet_post_id, $limit ) {
-				$vf_sniff_gate = KennelFlow_Vet_Cache::OBJECT_CACHE_GROUP_DB_SNIFF_GATE;
-				$vf_sniff_key  = 'lab_fp_ldr_' . $pet_post_id . '_' . $limit;
-				wp_cache_get( $vf_sniff_key, $vf_sniff_gate );
-				try {
-					$rows = $wpdb->get_results(
-						$wpdb->prepare(
-							'SELECT * FROM %i WHERE pet_post_id = %d ORDER BY created_gmt DESC, id DESC LIMIT %d',
-							$table,
-							$pet_post_id,
-							$limit
-						),
-						ARRAY_A
-					);
-
-					if ( ! is_array( $rows ) ) {
-						return new WP_Error( 'kfvet_db_error', __( 'Could not load lab results.', 'kennelflow-vet' ) );
-					}
-
-					return $rows;
-				} finally {
-					wp_cache_set( $vf_sniff_key, 1, $vf_sniff_gate, MINUTE_IN_SECONDS );
-				}
-			}
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- EMR `%i`.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE pet_post_id = %d ORDER BY created_gmt DESC, id DESC LIMIT %d',
+				$table,
+				$pet_post_id,
+				$limit
+			),
+			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+
+		if ( ! is_array( $rows ) ) {
+			return new WP_Error( 'kennelflow_vet_db_error', __( 'Could not load lab results.', 'kennelflow-vet' ) );
+		}
+
+		return $rows;
 	}
 }
-
-// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery

@@ -30,12 +30,6 @@ class KennelFlow_Vet_Audit_Log_Table extends WP_List_Table {
 	 */
 	protected $compact = false;
 
-	/** Nonce URL arg for kfvet_audit_mb_paged links (compact meta box). */
-	const QUERY_AUDIT_MB_NONCE = '_kfvet_amb';
-
-	/** Nonce action for audit meta box pagination. */
-	const ACTION_AUDIT_MB_PAGED = 'kfvet_audit_metabox_pg';
-
 	/**
 	 * Entity type filter (optional).
 	 *
@@ -81,8 +75,8 @@ class KennelFlow_Vet_Audit_Log_Table extends WP_List_Table {
 
 		parent::__construct(
 			array(
-				'singular' => 'kfvet_audit_entry',
-				'plural'   => 'kfvet_audit_entries',
+				'singular' => 'kennelflow_vet_audit_entry',
+				'plural'   => 'kennelflow_vet_audit_entries',
 				'ajax'     => false,
 			)
 		);
@@ -110,11 +104,7 @@ class KennelFlow_Vet_Audit_Log_Table extends WP_List_Table {
 			return __( 'Deleted', 'kennelflow-vet' );
 		}
 
-		return sprintf(
-			/* translators: %s: technical audit action key (letters, numbers, underscores). */
-			__( 'Other (%s)', 'kennelflow-vet' ),
-			$action
-		);
+		return $action;
 	}
 
 	/**
@@ -183,7 +173,7 @@ class KennelFlow_Vet_Audit_Log_Table extends WP_List_Table {
 	public function prepare_items() {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only paging/filter args.
 		if ( $this->compact ) {
-			$paged = isset( $_GET['kfvet_audit_mb_paged'] ) ? absint( wp_unslash( $_GET['kfvet_audit_mb_paged'] ) ) : 1;
+			$paged = isset( $_GET['kennelflow_vet_audit_mb_paged'] ) ? absint( wp_unslash( $_GET['kennelflow_vet_audit_mb_paged'] ) ) : 1;
 		} else {
 			$paged = isset( $_GET['paged'] ) ? absint( wp_unslash( $_GET['paged'] ) ) : 1;
 		}
@@ -281,10 +271,10 @@ class KennelFlow_Vet_Audit_Log_Table extends WP_List_Table {
 	protected function column_previous_value( $item ) {
 		$action = isset( $item['action'] ) ? sanitize_key( (string) $item['action'] ) : '';
 		if ( in_array( $action, array( 'create', 'status_set' ), true ) ) {
-			return '<span class="kfvet-audit-log-na">—</span>';
+			return '<span class="kennelflow-vet-audit-log-na">—</span>';
 		}
 		$raw = isset( $item['old_value'] ) ? (string) $item['old_value'] : '';
-		return '<pre class="kfvet-audit-log-cell">' . esc_html( self::clip_cell( $raw ) ) . '</pre>';
+		return '<pre class="kennelflow-vet-audit-log-cell">' . esc_html( self::clip_cell( $raw ) ) . '</pre>';
 	}
 
 	/**
@@ -343,7 +333,7 @@ class KennelFlow_Vet_Audit_Log_Table extends WP_List_Table {
 		}
 
 		echo '<p class="description">' . esc_html__( 'Append-only history of medical record changes for this patient (read-only).', 'kennelflow-vet' ) . '</p>';
-		echo '<div class="kfvet-audit-trail-metabox">';
+		echo '<div class="kennelflow-vet-audit-trail-metabox">';
 		$table = new self(
 			array(
 				'pet_post_id' => $pid,
@@ -357,7 +347,7 @@ class KennelFlow_Vet_Audit_Log_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Pagination links for compact meta box (uses kfvet_audit_mb_paged).
+	 * Pagination links for compact meta box (uses kennelflow_vet_audit_mb_paged).
 	 *
 	 * @param string $which Top or bottom nav.
 	 * @return void
@@ -374,23 +364,19 @@ class KennelFlow_Vet_Audit_Log_Table extends WP_List_Table {
 		if ( empty( $args['total_pages'] ) || $args['total_pages'] <= 1 ) {
 			return;
 		}
-		$mb_nonce = wp_create_nonce( self::ACTION_AUDIT_MB_PAGED );
-		$paged    = 1;
-		$nonce_g  = filter_input( INPUT_GET, self::QUERY_AUDIT_MB_NONCE, FILTER_UNSAFE_RAW );
-		if ( is_string( $nonce_g ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $nonce_g ) ), self::ACTION_AUDIT_MB_PAGED ) ) {
-			$page_num = filter_input( INPUT_GET, 'kfvet_audit_mb_paged', FILTER_VALIDATE_INT );
-			if ( is_int( $page_num ) && $page_num >= 1 ) {
-				$paged = min( max( 1, $page_num ), max( 1, (int) $args['total_pages'] ) );
-			}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only meta box paging on post edit screen.
+		$paged   = isset( $_GET['kennelflow_vet_audit_mb_paged'] ) ? absint( wp_unslash( $_GET['kennelflow_vet_audit_mb_paged'] ) ) : 1;
+		$post_id = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( $paged < 1 ) {
+			$paged = 1;
 		}
-		$post_id = filter_input( INPUT_GET, 'post', FILTER_VALIDATE_INT );
-		$post_id = ( is_int( $post_id ) && $post_id > 0 ) ? $post_id : 0;
-		$base    = add_query_arg(
+		$base = add_query_arg(
 			array(
-				'post'                     => $post_id,
-				'action'                   => 'edit',
-				self::QUERY_AUDIT_MB_NONCE => $mb_nonce,
-				'kfvet_audit_mb_paged'     => '%#%',
+				'post'                          => $post_id,
+				'action'                        => 'edit',
+				'kennelflow_vet_audit_mb_paged' => '%#%',
 			),
 			admin_url( 'post.php' )
 		);

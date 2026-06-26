@@ -1,104 +1,66 @@
 <?php
 /**
- * Fired when the plugin is uninstalled.
+ * Fired when the plugin is deleted from the WordPress admin.
  *
- * Drops custom EMR/booking-index tables owned by KennelFlow_Vet_Install ({@see includes/class-kennelflow-vet-install.php})
- * and removes plugin options/transients for this prefix. CPTs, posts, taxonomy, and uploads are not deleted
- * so shared KennelFlow data can remain coherent if Core/other add-ons stay installed.
+ * Removes all plugin options. Custom tables and clinical data are only dropped
+ * when the site owner has explicitly opted in via the "Delete all data on uninstall"
+ * setting, preserving patient records by default.
  *
  * @package KennelFlow_Vet
  */
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall has no wpdb wrapper for DROP TABLE / blog iteration; intentional teardown.
+// ---------------------------------------------------------------------------
+// Always: remove plugin option keys (no clinical data, just config/flags).
+// ---------------------------------------------------------------------------
+$kennelflow_vet_options = array(
+	'kennelflow_vet_db_version',
+	'kennelflow_vet_openai_api_key',        // legacy — removed from UI since WP AI Client migration.
+	'kennelflow_vet_audit_pet_backfill_v9',
+	'kennelflow_vet_bookings_backfill_v10',
+	'kennelflow_vet_mr_user_fk_added',
+	'kennelflow_vet_mr_user_fk_last_error',
+	'kennelflow_vet_lab_integration_actor_user_id',
+	'kennelflow_vet_uninstall_delete_data',
+);
 
-/**
- * Uninstall routines for one site/blog (drops tables + Vet options/transients).
- *
- * @global wpdb $wpdb WordPress DB abstraction object.
- *
- * @return void
- */
-function kfvet_uninstall_for_site() {
-	global $wpdb;
+foreach ( $kennelflow_vet_options as $kennelflow_vet_option ) {
+	delete_option( $kennelflow_vet_option );
+}
 
-	$tables = array(
-		$wpdb->prefix . 'kfvet_bookings',
-		$wpdb->prefix . 'kfvet_audit_log',
-		$wpdb->prefix . 'kfvet_emr_vaccinations',
-		$wpdb->prefix . 'kfvet_emr_soap_notes',
-		$wpdb->prefix . 'kfvet_emr_clinical_appointments',
-		$wpdb->prefix . 'kfvet_emr_encounters',
-		$wpdb->prefix . 'kfvet_emr_grooming',
-		$wpdb->prefix . 'kfvet_emr_lab_results',
-		$wpdb->prefix . 'kfvet_pet_medical_records',
-		$wpdb->prefix . 'kfvet_prescriptions',
+// Remove any per-provider lab webhook secrets stored as individual options.
+global $wpdb;
+$kennelflow_vet_lab_secrets = $wpdb->get_col(
+	"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'kennelflow\_vet\_lab\_webhook\_%'"
+);
+if ( is_array( $kennelflow_vet_lab_secrets ) ) {
+	foreach ( $kennelflow_vet_lab_secrets as $kennelflow_vet_secret_key ) {
+		delete_option( $kennelflow_vet_secret_key );
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Opt-in: drop custom database tables only if the site owner requested it.
+// Clinical data (vaccinations, SOAP notes, encounters, lab results, etc.) is
+// irreversible once deleted — require explicit consent.
+// ---------------------------------------------------------------------------
+if ( get_option( 'kennelflow_vet_uninstall_delete_data' ) ) {
+	$kennelflow_vet_tables = array(
+		$wpdb->prefix . 'kennelflow_vet_audit_log',
+		$wpdb->prefix . 'kennelflow_vet_emr_vaccinations',
+		$wpdb->prefix . 'kennelflow_vet_emr_soap_notes',
+		$wpdb->prefix . 'kennelflow_vet_emr_clinical_appointments',
+		$wpdb->prefix . 'kennelflow_vet_emr_encounters',
+		$wpdb->prefix . 'kennelflow_vet_emr_grooming',
+		$wpdb->prefix . 'kennelflow_vet_emr_lab_results',
+		$wpdb->prefix . 'ltkf_pet_medical_records',
 		$wpdb->prefix . 'kf_medical_records',
+		$wpdb->prefix . 'ltkf_prescriptions',
+		$wpdb->prefix . 'kennelflow_vet_bookings',
 	);
 
-	/*
-	 * Optional InnoDB FK on kfvet_pet_medical_records (user → wp_users) is cleared when tables drop.
-	 * Turning checks off avoids edge cases across MySQL variants.
-	 */
-	$wpdb->query( 'SET foreign_key_checks = 0' );
-	foreach ( $tables as $table ) {
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- DROP %i validates identifier.
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
+	foreach ( $kennelflow_vet_tables as $kennelflow_vet_table ) {
+		$wpdb->query( "DROP TABLE IF EXISTS `" . esc_sql( $kennelflow_vet_table ) . "`" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table names are hard-coded constants, not user input.
 	}
-	$wpdb->query( 'SET foreign_key_checks = 1' );
-
-	foreach (
-		array(
-			'kfvet_db_version',
-			'kfvet_audit_pet_backfill_v9',
-			'kfvet_bookings_backfill_v10',
-			'kfvet_kf_mr_expiration_schema_ok',
-			'kfvet_mr_user_fk_added',
-			'kfvet_mr_user_fk_last_error',
-			'kfvet_query_cache_bust',
-			'kfvet_locations_list_bust',
-			'kfvet_emr_query_cache_bust',
-			'kfvet_facility_settings_rest_bust',
-			'kfvet_facility_settings',
-			'kennelflow_vet_openai_api_key',
-		) as $option
-	) {
-		delete_option( $option );
-	}
-
-	delete_transient( 'kfvet_timezone_identifiers_v1' );
-	delete_transient( 'kennelflow_vet_audit_distinct_entity_types' );
-	delete_transient( 'kennelflow_vet_clinical_provider_dropdown_ids' );
-	delete_transient( 'kennelflow_vet_pet_owner_dropdown_ids' );
-
-	/*
-	 * Ephemeral REST / admin flashes (patterns include wildcard users for lab/manual errors).
-	 */
-	$wpdb->query(
-		$wpdb->prepare(
-			"DELETE FROM {$wpdb->options}
-			WHERE option_name LIKE %s
-			OR option_name LIKE %s
-			OR option_name LIKE %s
-			OR option_name LIKE %s",
-			$wpdb->esc_like( '_transient_kfvet_' ) . '%',
-			$wpdb->esc_like( '_transient_timeout_kfvet_' ) . '%',
-			$wpdb->esc_like( '_transient_kennelflow_vet_' ) . '%',
-			$wpdb->esc_like( '_transient_timeout_kennelflow_vet_' ) . '%'
-		)
-	);
 }
-
-if ( is_multisite() ) {
-	global $wpdb;
-	foreach ( $wpdb->get_col( "SELECT blog_id FROM {$wpdb->blogs}" ) as $kfvet_blog_id ) {
-		switch_to_blog( (int) $kfvet_blog_id );
-		kfvet_uninstall_for_site();
-		restore_current_blog();
-	}
-} else {
-	kfvet_uninstall_for_site();
-}
-
-// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
