@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Rx ledger (`$wpdb` table); WordPress exposes no CPT API for prescriptions.
+
 /**
  * Class KennelFlow_Vet_Prescriptions
  */
@@ -27,12 +29,12 @@ class KennelFlow_Vet_Prescriptions {
 
 		$pet_id = isset( $data['pet_id'] ) ? absint( $data['pet_id'] ) : 0;
 		if ( $pet_id < 1 || 'kf_pet' !== get_post_type( $pet_id ) ) {
-			return new WP_Error( 'kennelflow_vet_rx_bad_pet', __( 'Invalid pet.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_rx_bad_pet', __( 'Invalid pet.', 'kennelflow-vet' ) );
 		}
 
 		$drug = isset( $data['drug_name'] ) ? sanitize_text_field( (string) $data['drug_name'] ) : '';
 		if ( '' === $drug ) {
-			return new WP_Error( 'kennelflow_vet_rx_drug', __( 'Medication name is required.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_rx_drug', __( 'Medication name is required.', 'kennelflow-vet' ) );
 		}
 
 		$dosage = isset( $data['dosage'] ) ? sanitize_text_field( (string) $data['dosage'] ) : '';
@@ -45,7 +47,7 @@ class KennelFlow_Vet_Prescriptions {
 
 		$vet_id = isset( $data['vet_user_id'] ) ? absint( $data['vet_user_id'] ) : get_current_user_id();
 		if ( $vet_id < 1 ) {
-			return new WP_Error( 'kennelflow_vet_rx_vet', __( 'Could not determine prescribing user.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_rx_vet', __( 'Could not determine prescribing user.', 'kennelflow-vet' ) );
 		}
 
 		$status = isset( $data['status'] ) ? sanitize_key( (string) $data['status'] ) : self::STATUS_ACTIVE;
@@ -77,7 +79,7 @@ class KennelFlow_Vet_Prescriptions {
 		);
 
 		if ( false === $ok ) {
-			return new WP_Error( 'kennelflow_vet_rx_db', __( 'Could not save prescription.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_rx_db', __( 'Could not save prescription.', 'kennelflow-vet' ) );
 		}
 
 		$new_id = (int) $wpdb->insert_id;
@@ -85,6 +87,8 @@ class KennelFlow_Vet_Prescriptions {
 		if ( is_array( $row ) ) {
 			KennelFlow_Vet_EMR_Audit::log( 'emr_prescription', $new_id, 'create', null, $row, $vet_id );
 		}
+
+		KennelFlow_Vet_Cache::bump_emr_cache();
 
 		return $new_id;
 	}
@@ -211,3 +215,5 @@ class KennelFlow_Vet_Prescriptions {
 		return in_array( $pet_id, $owned, true );
 	}
 }
+
+// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery

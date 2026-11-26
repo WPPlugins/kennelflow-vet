@@ -47,14 +47,18 @@ class KennelFlow_Vet_REST_Pets_Controller extends WP_REST_Controller {
 							'sanitize_callback' => 'sanitize_text_field',
 						),
 						'include'  => array(
-							'type'     => 'string',
-							'required' => false,
+							'type'              => 'string',
+							'required'          => false,
+							'description'       => __( 'Comma-separated pet IDs to hoist into results.', 'kennelflow-vet' ),
+							'sanitize_callback' => array( $this, 'sanitize_include_ids_param' ),
 						),
 						'per_page' => array(
-							'type'    => 'integer',
-							'default' => 30,
-							'minimum' => 1,
-							'maximum' => 50,
+							'description'       => __( 'Pet results cap (≤50).', 'kennelflow-vet' ),
+							'type'              => 'integer',
+							'default'           => 30,
+							'minimum'           => 1,
+							'maximum'           => 50,
+							'sanitize_callback' => array( $this, 'sanitize_pet_search_per_page' ),
 						),
 					),
 				),
@@ -92,11 +96,11 @@ class KennelFlow_Vet_REST_Pets_Controller extends WP_REST_Controller {
 
 		$items = array();
 
-		$pet_types = array( 'kf_pet' );
+		$pet_types = array( 'kfvet_pet' );
 		if ( post_type_exists( 'kf_pet' ) ) {
 			$pet_types[] = 'kf_pet';
 		}
-		$pet_types = apply_filters( 'kennelflow_vet_rest_pet_search_post_types', $pet_types );
+		$pet_types = apply_filters( 'kfvet_rest_pet_search_post_types', $pet_types );
 
 		foreach ( $include_ids as $pid ) {
 			if ( $pid < 1 ) {
@@ -107,10 +111,7 @@ class KennelFlow_Vet_REST_Pets_Controller extends WP_REST_Controller {
 			}
 			$post = get_post( $pid );
 			if ( $post && in_array( $post->post_type, $pet_types, true ) ) {
-				$items[ $pid ] = array(
-					'id'    => $pid,
-					'title' => get_the_title( $post ),
-				);
+				$items[ $pid ] = $this->format_pet_search_item( $pid, $post );
 			}
 		}
 
@@ -137,6 +138,9 @@ class KennelFlow_Vet_REST_Pets_Controller extends WP_REST_Controller {
 			$added_from_search = 0;
 
 			foreach ( $q->posts as $p ) {
+				if ( $added_from_search >= $per_page ) {
+					break;
+				}
 				$pid = (int) $p->ID;
 				if ( isset( $exclude_lookup[ $pid ] ) ) {
 					continue;
@@ -144,13 +148,25 @@ class KennelFlow_Vet_REST_Pets_Controller extends WP_REST_Controller {
 				if ( ! $this->can_read_pet( $pid ) ) {
 					continue;
 				}
-				$items[ $pid ] = array(
-					'id'    => $pid,
-					'title' => get_the_title( $p ),
-				);
+				$items[ $pid ] = $this->format_pet_search_item( $pid, $p );
 				++$added_from_search;
-				if ( $added_from_search >= $per_page ) {
-					break;
+			}
+
+			if ( $added_from_search < $per_page ) {
+				$owner_ids = $this->find_pet_ids_by_owner_search( $search, $pet_types, array_keys( $items ) );
+				foreach ( $owner_ids as $pid ) {
+					if ( $added_from_search >= $per_page ) {
+						break;
+					}
+					if ( ! $this->can_read_pet( $pid ) ) {
+						continue;
+					}
+					$post = get_post( $pid );
+					if ( ! $post ) {
+						continue;
+					}
+					$items[ $pid ] = $this->format_pet_search_item( $pid, $post );
+					++$added_from_search;
 				}
 			}
 		}
@@ -183,5 +199,110 @@ class KennelFlow_Vet_REST_Pets_Controller extends WP_REST_Controller {
 		}
 
 		return current_user_can( 'read_post', $pet_id );
+	}
+
+	/**
+	 * REST row for autocomplete (pet name · owner when Hub helper exists).
+	 *
+	 * @param int           $pet_id Pet post ID.
+	 * @param WP_Post|object $post  Pet post.
+	 * @return array{id: int, title: string}
+	 */
+	protected function format_pet_search_item( $pet_id, $post ) {
+		$pet_id = absint( $pet_id );
+		$title  = get_the_title( $post );
+		if ( function_exists( 'ltkf_get_pet_select_label' ) ) {
+			$title = ltkf_get_pet_select_label( $pet_id, $title );
+		}
+		return array(
+			'id'    => $pet_id,
+			'title' => $title,
+		);
+	}
+
+	/**
+	 * Find pet IDs whose linked owner display name or login matches the search term.
+	 *
+	 * @param string   $search      Search string (≥2 chars).
+	 * @param string[] $pet_types   Post types to include.
+	 * @param int[]    $exclude_ids Already matched IDs.
+	 * @return int[]
+	 */
+	protected function find_pet_ids_by_owner_search( $search, $pet_types, $exclude_ids ) {
+		$search = trim( (string) $search );
+		if ( strlen( $search ) < 2 || empty( $pet_types ) ) {
+			return array();
+		}
+
+		$users = get_users(
+			array(
+				'search'         => '*' . $search . '*',
+				'search_columns' => array( 'display_name', 'user_login', 'user_email' ),
+				'number'         => 25,
+				'fields'         => array( 'ID' ),
+			)
+		);
+
+		if ( empty( $users ) ) {
+			return array();
+		}
+
+		$user_ids = array_filter( array_map( 'absint', wp_list_pluck( $users, 'ID' ) ) );
+		if ( empty( $user_ids ) ) {
+			return array();
+		}
+
+		$owner_key = function_exists( 'ltkf_get_pet_owner_user_meta_key' )
+			? ltkf_get_pet_owner_user_meta_key()
+			: 'kf_owner_user_id';
+
+		$q = new WP_Query(
+			array(
+				'post_type'              => $pet_types,
+				'post_status'            => array( 'publish', 'draft', 'pending', 'private' ),
+				'posts_per_page'         => 50,
+				'post__not_in'           => array_map( 'absint', (array) $exclude_ids ),
+				'orderby'                => 'title',
+				'order'                  => 'ASC',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'meta_query'             => array(
+					array(
+						'key'     => $owner_key,
+						'value'   => $user_ids,
+						'compare' => 'IN',
+						'type'    => 'NUMERIC',
+					),
+				),
+			)
+		);
+
+		return array_map( 'absint', wp_list_pluck( $q->posts, 'ID' ) );
+	}
+
+	/**
+	 * Allow only comma-separated digits for deterministic `WP_Query::__in` lookups.
+	 *
+	 * @param mixed $value Raw `include` query argument.
+	 * @return string
+	 */
+	public function sanitize_include_ids_param( $value ) {
+		$value = sanitize_text_field( wp_unslash( (string) $value ) );
+		return preg_replace( '/[^0-9,]/', '', $value );
+	}
+
+	/**
+	 * Enforce sane upper bound identical to legacy EMR autocomplete expectations.
+	 *
+	 * @param mixed $value Requested page size (query string).
+	 * @return int
+	 */
+	public function sanitize_pet_search_per_page( $value ) {
+		$n = absint( $value );
+		if ( $n < 1 ) {
+			return 30;
+		}
+		return max( 1, min( 50, $n ) );
 	}
 }

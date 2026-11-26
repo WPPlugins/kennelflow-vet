@@ -28,7 +28,7 @@ class KennelFlow_Vet_Portal_Prescriptions {
 	}
 
 	/**
-	 * Medications tab HTML for [kennelflow_dashboard].
+	 * Medications tab HTML for [ltkf_dashboard].
 	 *
 	 * @param string $html    Default empty.
 	 * @param int[]  $pet_ids Owned pet IDs.

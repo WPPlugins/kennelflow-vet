@@ -12,63 +12,63 @@ defined( 'ABSPATH' ) || exit;
  */
 class KennelFlow_Vet_Capabilities {
 
-	const CAP_READ_EMR = 'kennelflow_vet_read_emr';
+	const CAP_READ_EMR = 'kfvet_read_emr';
 
-	const CAP_EDIT_EMR = 'kennelflow_vet_edit_emr';
+	const CAP_EDIT_EMR = 'kfvet_edit_emr';
 
-	const CAP_READ_SOAP = 'kennelflow_vet_read_soap';
+	const CAP_READ_SOAP = 'kfvet_read_soap';
 
-	const CAP_EDIT_SOAP = 'kennelflow_vet_edit_soap';
+	const CAP_EDIT_SOAP = 'kfvet_edit_soap';
 
-	const CAP_MANAGE_BOOKINGS = 'kennelflow_vet_manage_bookings';
+	const CAP_MANAGE_BOOKINGS = 'kfvet_manage_bookings';
 
 	/**
 	 * Read-only: list and view booking CPT rows (no edits; no generic edit_posts).
 	 */
-	const CAP_VIEW_BOOKINGS = 'kennelflow_vet_view_bookings';
+	const CAP_VIEW_BOOKINGS = 'kfvet_view_bookings';
 
 	/**
-	 * Singular meta caps for kennelflow_vet_booking (must differ from CAP_VIEW_BOOKINGS / CAP_MANAGE_BOOKINGS).
+	 * Singular meta caps for kfvet_booking (must differ from CAP_VIEW_BOOKINGS / CAP_MANAGE_BOOKINGS).
 	 *
 	 * WordPress stores CPT meta-cap primitives in $post_type_meta_caps; checking current_user_can() on those
 	 * primitives re-enters map_meta_cap( read_post|edit_post|delete_post ) without a post ID (WP 6.1+ notices).
 	 * Plural caps (edit_posts, etc.) use VIEW/MANAGE; these are only for read_post/edit_post/delete_post mapping.
 	 */
-	const CAP_META_READ_BOOKING = 'kennelflow_vet_read_booking';
+	const CAP_META_READ_BOOKING = 'kfvet_read_booking';
 
-	const CAP_META_EDIT_BOOKING = 'kennelflow_vet_edit_booking';
+	const CAP_META_EDIT_BOOKING = 'kfvet_edit_booking';
 
-	const CAP_META_DELETE_BOOKING = 'kennelflow_vet_delete_booking';
+	const CAP_META_DELETE_BOOKING = 'kfvet_delete_booking';
 
 	/**
 	 * Read EMR audit log (custom table) in admin.
 	 */
-	const CAP_VIEW_AUDIT_LOG = 'kennelflow_vet_view_audit_log';
+	const CAP_VIEW_AUDIT_LOG = 'kfvet_view_audit_log';
 
 	/**
 	 * Boarding / scheduling: pets, rooms, bookings (no clinical SOAP/EMR by default).
 	 */
-	const CAP_READ_FACILITY = 'kennelflow_vet_read_facility';
+	const CAP_READ_FACILITY = 'kfvet_read_facility';
 
 	/**
 	 * Reserved for future billing / AR exports (RBAC hook; not wired to CPT yet).
 	 */
-	const CAP_READ_FINANCIAL = 'kennelflow_vet_read_financial';
+	const CAP_READ_FINANCIAL = 'kfvet_read_financial';
 
 	/**
 	 * Reserved for DEA / controlled-substance logs (RBAC hook; wire in add-ons).
 	 */
-	const CAP_READ_CONTROLLED = 'kennelflow_vet_read_controlled_substances';
+	const CAP_READ_CONTROLLED = 'kfvet_read_controlled_substances';
 
 	/**
 	 * Read grooming visit log on EMR pets (narrow access vs full EMR).
 	 */
-	const CAP_GROOMING_NOTES_READ = 'kennelflow_vet_grooming_notes_read';
+	const CAP_GROOMING_NOTES_READ = 'kfvet_grooming_notes_read';
 
 	/**
 	 * Add grooming visit log entries on EMR pets (narrow access vs full EMR).
 	 */
-	const CAP_GROOMING_NOTES_EDIT = 'kennelflow_vet_grooming_notes_edit';
+	const CAP_GROOMING_NOTES_EDIT = 'kfvet_grooming_notes_edit';
 
 	/**
 	 * Register hooks.
@@ -79,6 +79,38 @@ class KennelFlow_Vet_Capabilities {
 		add_action( 'init', array( __CLASS__, 'register_roles' ), 4 );
 		add_filter( 'map_meta_cap', array( __CLASS__, 'map_meta_cap' ), 10, 4 );
 		add_filter( 'user_has_cap', array( __CLASS__, 'grant_implied_caps' ), 10, 4 );
+		add_filter( 'ltkf_user_can_view_hub_calendar', array( __CLASS__, 'filter_user_can_view_hub_calendar' ), 10, 2 );
+	}
+
+	/**
+	 * Front-end Staff Calendar and Hub calendar REST for clinical / vet staff.
+	 *
+	 * @param bool $can     Prior result.
+	 * @param int  $user_id User ID (0 = current).
+	 * @return bool
+	 */
+	public static function filter_user_can_view_hub_calendar( $can, $user_id ) {
+		if ( $can ) {
+			return true;
+		}
+		self::register_roles();
+		$caps = array(
+			'edit_posts',
+			self::CAP_MANAGE_BOOKINGS,
+			self::CAP_READ_FACILITY,
+			self::CAP_VIEW_BOOKINGS,
+			self::CAP_READ_EMR,
+		);
+		foreach ( $caps as $cap ) {
+			if ( $user_id > 0 ) {
+				if ( user_can( $user_id, $cap ) ) {
+					return true;
+				}
+			} elseif ( current_user_can( $cap ) ) {
+				return true;
+			}
+		}
+		return $can;
 	}
 
 	/**
@@ -94,16 +126,17 @@ class KennelFlow_Vet_Capabilities {
 			}
 		}
 
-		$vet = get_role( 'kennelflow_vet_veterinarian' );
+		$vet = get_role( 'kfvet_veterinarian' );
 		if ( ! $vet ) {
 			add_role(
-				'kennelflow_vet_veterinarian',
-				__( 'Veterinarian (Vet Press)', 'kennelflow-vet' ),
+				'kfvet_veterinarian',
+				__( 'Veterinarian (KennelFlow Vet)', 'kennelflow-vet' ),
 				array(
 					'read'                    => true,
 					'edit_posts'              => true,
 					'publish_posts'           => true,
 					'edit_published_posts'    => true,
+					'edit_others_posts'       => true,
 					'read_private_posts'      => true,
 					self::CAP_READ_EMR        => true,
 					self::CAP_EDIT_EMR        => true,
@@ -114,11 +147,11 @@ class KennelFlow_Vet_Capabilities {
 			);
 		}
 
-		$desk = get_role( 'kennelflow_vet_staff' );
+		$desk = get_role( 'kfvet_staff' );
 		if ( ! $desk ) {
 			add_role(
-				'kennelflow_vet_staff',
-				__( 'Front Desk (Vet Press)', 'kennelflow-vet' ),
+				'kfvet_staff',
+				__( 'Front Desk (KennelFlow Vet)', 'kennelflow-vet' ),
 				array(
 					'read'                    => true,
 					'edit_posts'              => true,
@@ -128,11 +161,11 @@ class KennelFlow_Vet_Capabilities {
 			);
 		}
 
-		$kennel = get_role( 'kennelflow_vet_kennel_attendant' );
+		$kennel = get_role( 'kfvet_kennel_attendant' );
 		if ( ! $kennel ) {
 			add_role(
-				'kennelflow_vet_kennel_attendant',
-				__( 'Kennel / facility (Vet Press)', 'kennelflow-vet' ),
+				'kfvet_kennel_attendant',
+				__( 'Kennel / facility (KennelFlow Vet)', 'kennelflow-vet' ),
 				array(
 					'read'                    => true,
 					'edit_posts'              => true,
@@ -142,11 +175,11 @@ class KennelFlow_Vet_Capabilities {
 			);
 		}
 
-		$viewer = get_role( 'kennelflow_vet_booking_viewer' );
+		$viewer = get_role( 'kfvet_booking_viewer' );
 		if ( ! $viewer ) {
 			add_role(
-				'kennelflow_vet_booking_viewer',
-				__( 'Bookings (read-only, Vet Press)', 'kennelflow-vet' ),
+				'kfvet_booking_viewer',
+				__( 'Bookings (read-only, KennelFlow Vet)', 'kennelflow-vet' ),
 				array(
 					'read'                  => true,
 					self::CAP_VIEW_BOOKINGS => true,
@@ -154,17 +187,37 @@ class KennelFlow_Vet_Capabilities {
 			);
 		}
 
-		foreach ( array( 'kennelflow_vet_veterinarian', 'kennelflow_vet_staff' ) as $role_slug ) {
+		foreach ( array( 'kfvet_veterinarian', 'kfvet_staff' ) as $role_slug ) {
 			$r = get_role( $role_slug );
 			if ( $r ) {
 				$r->add_cap( self::CAP_READ_FACILITY );
+				if ( ! $r->has_cap( 'edit_others_posts' ) ) {
+					$r->add_cap( 'edit_others_posts' );
+				}
 			}
 		}
 
-		foreach ( array( 'kennelflow_vet_veterinarian', 'kennelflow_vet_staff' ) as $role_slug ) {
+		foreach ( array( 'kfvet_veterinarian', 'kfvet_staff' ) as $role_slug ) {
 			$r = get_role( $role_slug );
 			if ( $r ) {
 				$r->add_cap( self::CAP_VIEW_AUDIT_LOG );
+			}
+		}
+
+		self::ensure_session_photo_caps();
+	}
+
+	/**
+	 * Clinical and desk staff need upload_files for visit photos on the calendar.
+	 *
+	 * @return void
+	 */
+	public static function ensure_session_photo_caps() {
+		$roles = array( 'administrator', 'kfvet_veterinarian', 'kfvet_staff', 'kfvet_kennel_attendant' );
+		foreach ( $roles as $role_slug ) {
+			$role = get_role( sanitize_key( (string) $role_slug ) );
+			if ( $role && ! $role->has_cap( 'upload_files' ) ) {
+				$role->add_cap( 'upload_files' );
 			}
 		}
 	}
@@ -234,7 +287,7 @@ class KennelFlow_Vet_Capabilities {
 
 	/**
 	 * Whether a user has a primitive cap, without calling user_can() (avoids nested map_meta_cap work).
-	 * Mirrors grant_implied_caps() for kennelflow_vet_view_bookings so map_meta_cap stays consistent.
+	 * Mirrors grant_implied_caps() for kfvet_view_bookings so map_meta_cap stays consistent.
 	 *
 	 * @param int    $user_id        User ID.
 	 * @param string $primitive_cap Capability string.
@@ -310,7 +363,7 @@ class KennelFlow_Vet_Capabilities {
 			return $caps;
 		}
 
-		if ( 'read_post' === $cap && 'kennelflow_vet_room' === $ptype ) {
+		if ( 'read_post' === $cap && 'kfvet_room' === $ptype ) {
 			if ( self::user_has_primitive_cap( $user_id, self::CAP_EDIT_EMR ) || self::user_has_primitive_cap( $user_id, self::CAP_MANAGE_BOOKINGS ) ) {
 				return array( self::CAP_MANAGE_BOOKINGS );
 			}
@@ -321,6 +374,31 @@ class KennelFlow_Vet_Capabilities {
 				return array( self::CAP_VIEW_BOOKINGS );
 			}
 			return $caps;
+		}
+
+		$booking_pt = function_exists( 'kennelflow_vet_get_booking_post_type' ) ? kennelflow_vet_get_booking_post_type() : 'kf_vet_booking';
+		if ( $booking_pt === $ptype ) {
+			if ( 'read_post' === $cap ) {
+				if ( self::user_has_primitive_cap( $user_id, self::CAP_EDIT_EMR ) || self::user_has_primitive_cap( $user_id, self::CAP_MANAGE_BOOKINGS ) ) {
+					return array( self::CAP_MANAGE_BOOKINGS );
+				}
+				if ( self::user_has_primitive_cap( $user_id, self::CAP_VIEW_BOOKINGS ) ) {
+					return array( self::CAP_VIEW_BOOKINGS );
+				}
+				return $caps;
+			}
+			if ( in_array( $cap, array( 'edit_post', 'delete_post' ), true ) ) {
+				if ( 'delete_post' === $cap ) {
+					if ( self::user_has_primitive_cap( $user_id, self::CAP_MANAGE_BOOKINGS ) ) {
+						return array( self::CAP_MANAGE_BOOKINGS );
+					}
+					return array( 'do_not_allow' );
+				}
+				if ( self::user_has_primitive_cap( $user_id, self::CAP_MANAGE_BOOKINGS ) || self::user_has_primitive_cap( $user_id, self::CAP_EDIT_EMR ) ) {
+					return array( self::CAP_MANAGE_BOOKINGS );
+				}
+				return array( 'do_not_allow' );
+			}
 		}
 
 		if ( in_array( $cap, array( 'edit_post', 'delete_post' ), true ) ) {
@@ -340,7 +418,7 @@ class KennelFlow_Vet_Capabilities {
 				return array( 'do_not_allow' );
 			}
 
-			if ( 'kennelflow_vet_room' === $ptype ) {
+			if ( 'kfvet_room' === $ptype ) {
 				if ( self::user_has_primitive_cap( $user_id, self::CAP_EDIT_EMR ) || self::user_has_primitive_cap( $user_id, self::CAP_MANAGE_BOOKINGS ) ) {
 					return array( self::CAP_MANAGE_BOOKINGS );
 				}

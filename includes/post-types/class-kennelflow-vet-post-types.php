@@ -4,7 +4,7 @@
  *
  * Pet profiles use KennelFlow Hub (`kf_pet` from KennelFlow Core). KennelFlow Vet only
  * registers rooms, bookings, and the location taxonomy (boarding stays under KennelFlow Hub).
- * Clinical EMR menus use `kennelflow-vet-clinic` (see `kennelflow_vet_get_clinic_menu_slug()`); add-on prescription CPTs should use that parent.
+ * Clinical EMR menus use `kfvet-clinic` (see `kfvet_get_clinic_menu_slug()`); add-on prescription CPTs should use that parent.
  *
  * @package KennelFlow_Vet
  */
@@ -27,11 +27,11 @@ class KennelFlow_Vet_Post_Types {
 		self::register_booking();
 
 		/**
-		 * Fires after Vet Press post types and taxonomy are registered.
+		 * Fires after KennelFlow Vet post types and taxonomy are registered.
 		 *
 		 * @since 0.1.0
 		 */
-		do_action( 'kennelflow_vet_after_register_post_types' );
+		do_action( 'kfvet_after_register_post_types' );
 	}
 
 	/**
@@ -41,17 +41,17 @@ class KennelFlow_Vet_Post_Types {
 	 */
 	protected static function register_taxonomy() {
 		$labels = array(
-			'name'              => __( 'Locations', 'kennelflow-vet' ),
-			'singular_name'     => __( 'Location', 'kennelflow-vet' ),
-			'search_items'      => __( 'Search Locations', 'kennelflow-vet' ),
-			'all_items'         => __( 'All Locations', 'kennelflow-vet' ),
-			'parent_item'       => __( 'Parent Location', 'kennelflow-vet' ),
-			'parent_item_colon' => __( 'Parent Location:', 'kennelflow-vet' ),
-			'edit_item'         => __( 'Edit Location', 'kennelflow-vet' ),
-			'update_item'       => __( 'Update Location', 'kennelflow-vet' ),
-			'add_new_item'      => __( 'Add New Location', 'kennelflow-vet' ),
-			'new_item_name'     => __( 'New Location Name', 'kennelflow-vet' ),
-			'menu_name'         => __( 'Locations', 'kennelflow-vet' ),
+			'name'              => __( 'Clinic locations', 'kennelflow-vet' ),
+			'singular_name'     => __( 'Clinic location', 'kennelflow-vet' ),
+			'search_items'      => __( 'Search clinic locations', 'kennelflow-vet' ),
+			'all_items'         => __( 'All clinic locations', 'kennelflow-vet' ),
+			'parent_item'       => __( 'Parent clinic location', 'kennelflow-vet' ),
+			'parent_item_colon' => __( 'Parent clinic location:', 'kennelflow-vet' ),
+			'edit_item'         => __( 'Edit clinic location', 'kennelflow-vet' ),
+			'update_item'       => __( 'Update clinic location', 'kennelflow-vet' ),
+			'add_new_item'      => __( 'Add new clinic location', 'kennelflow-vet' ),
+			'new_item_name'     => __( 'New clinic location name', 'kennelflow-vet' ),
+			'menu_name'         => __( 'Clinic locations', 'kennelflow-vet' ),
 		);
 
 		$args = array(
@@ -74,7 +74,7 @@ class KennelFlow_Vet_Post_Types {
 			),
 		);
 
-		register_taxonomy( 'kennelflow_vet_location', array( 'kennelflow_vet_room' ), $args );
+		register_taxonomy( 'kfvet_location', array( 'kfvet_room' ), $args );
 	}
 
 	/**
@@ -100,19 +100,19 @@ class KennelFlow_Vet_Post_Types {
 			'labels'          => $labels,
 			'public'          => false,
 			'show_ui'         => true,
-			'show_in_menu'    => function_exists( 'ltkf_get_hub_menu_slug' ) ? ltkf_get_hub_menu_slug() : 'edit.php?post_type=kf_pet',
+			'show_in_menu'    => kfvet_get_hub_menu_slug(),
 			'menu_icon'       => 'dashicons-admin-home',
 			'capability_type' => 'post',
 			'map_meta_cap'    => true,
 			'supports'        => array( 'title', 'editor' ),
 			'has_archive'     => false,
 			'show_in_rest'    => true,
-			'rest_base'       => 'kennelflow-vet-rooms',
-			'taxonomies'      => array( 'kennelflow_vet_location' ),
+			'rest_base'       => 'kfvet-rooms',
+			'taxonomies'      => array( 'kfvet_location' ),
 			'rewrite'         => false,
 		);
 
-		register_post_type( 'kennelflow_vet_room', $args );
+		register_post_type( 'kfvet_room', $args );
 	}
 
 	/**
@@ -138,7 +138,7 @@ class KennelFlow_Vet_Post_Types {
 			'labels'          => $labels,
 			'public'          => false,
 			'show_ui'         => true,
-			'show_in_menu'    => function_exists( 'ltkf_get_hub_menu_slug' ) ? ltkf_get_hub_menu_slug() : 'edit.php?post_type=kf_pet',
+			'show_in_menu'    => kfvet_get_hub_menu_slug(),
 			'capability_type' => 'post',
 			'map_meta_cap'    => true,
 			'capabilities'    => array(
@@ -161,7 +161,7 @@ class KennelFlow_Vet_Post_Types {
 			'supports'        => array( 'title', 'editor' ),
 			'has_archive'     => false,
 			'show_in_rest'    => true,
-			'rest_base'       => 'kennelflow-vet-bookings',
+			'rest_base'       => 'kfvet-bookings',
 			'rewrite'         => false,
 		);
 

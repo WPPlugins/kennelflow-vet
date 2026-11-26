@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom InnoDB EMR ledger; WordPress has no CPT/query API for this table.
+
 /**
  * Class KennelFlow_Vet_EMR_Soap_Notes
  */
@@ -21,7 +23,7 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 	public static function get_for_pet( $pet_post_id ) {
 		$pet_post_id = absint( $pet_post_id );
 		if ( $pet_post_id < 1 ) {
-			return new WP_Error( 'kennelflow_vet_bad_pet', __( 'Invalid pet.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_bad_pet', __( 'Invalid pet.', 'kennelflow-vet' ) );
 		}
 
 		global $wpdb;
@@ -140,7 +142,7 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 	public static function get( $id ) {
 		$id = absint( $id );
 		if ( $id < 1 ) {
-			return new WP_Error( 'kennelflow_vet_bad_id', __( 'Invalid record.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_bad_id', __( 'Invalid record.', 'kennelflow-vet' ) );
 		}
 
 		global $wpdb;
@@ -176,12 +178,12 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 	public static function insert( $args ) {
 		$pet_post_id = isset( $args['pet_post_id'] ) ? absint( $args['pet_post_id'] ) : 0;
 		if ( ! KennelFlow_Vet_Pet_Types::is_emr_pet_post_id( $pet_post_id ) ) {
-			return new WP_Error( 'kennelflow_vet_bad_pet', __( 'Invalid pet.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_bad_pet', __( 'Invalid pet.', 'kennelflow-vet' ) );
 		}
 
 		$body = isset( $args['body'] ) ? wp_kses_post( (string) $args['body'] ) : '';
 		if ( '' === trim( $body ) ) {
-			return new WP_Error( 'kennelflow_vet_bad_input', __( 'Note body is required.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_bad_input', __( 'Note body is required.', 'kennelflow-vet' ) );
 		}
 
 		$encounter_id = isset( $args['encounter_id'] ) ? absint( $args['encounter_id'] ) : 0;
@@ -191,10 +193,10 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 		if ( $parent_id > 0 ) {
 			$parent = self::get( $parent_id );
 			if ( null === $parent || is_wp_error( $parent ) ) {
-				return new WP_Error( 'kennelflow_vet_bad_parent', __( 'Invalid parent note.', 'kennelflow-vet' ) );
+				return new WP_Error( 'kfvet_bad_parent', __( 'Invalid parent note.', 'kennelflow-vet' ) );
 			}
 			if ( (int) $parent['pet_post_id'] !== $pet_post_id ) {
-				return new WP_Error( 'kennelflow_vet_bad_parent', __( 'Parent note belongs to another pet.', 'kennelflow-vet' ) );
+				return new WP_Error( 'kfvet_bad_parent', __( 'Parent note belongs to another pet.', 'kennelflow-vet' ) );
 			}
 		} else {
 			$parent_id = null;
@@ -202,7 +204,7 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 
 		$uid = get_current_user_id();
 		if ( $uid < 1 ) {
-			return new WP_Error( 'kennelflow_vet_no_user', __( 'A logged-in user is required.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_no_user', __( 'A logged-in user is required.', 'kennelflow-vet' ) );
 		}
 
 		global $wpdb;
@@ -225,6 +227,7 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 					$now
 				)
 			);
+			$formats    = array( '%d', '%d', '%s', '%s' );
 		} elseif ( null !== $encounter_id && null === $parent_id ) {
 			$ok = $wpdb->query(
 				$wpdb->prepare(
@@ -237,6 +240,7 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 					$now
 				)
 			);
+			$formats    = array( '%d', '%d', '%d', '%s', '%s' );
 		} elseif ( null === $encounter_id && null !== $parent_id ) {
 			$ok = $wpdb->query(
 				$wpdb->prepare(
@@ -249,6 +253,7 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 					$now
 				)
 			);
+			$formats    = array( '%d', '%d', '%s', '%d', '%s' );
 		} else {
 			$ok = $wpdb->query(
 				$wpdb->prepare(
@@ -262,17 +267,20 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 					$now
 				)
 			);
+			$formats    = array( '%d', '%d', '%d', '%s', '%d', '%s' );
 		}
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
 
+		$ok = $wpdb->insert( $table, $insert_row, $formats );
+
 		if ( false === $ok ) {
-			return new WP_Error( 'kennelflow_vet_db_error', __( 'Could not save SOAP note.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_db_error', __( 'Could not save SOAP note.', 'kennelflow-vet' ) );
 		}
 
 		$new_id = (int) $wpdb->insert_id;
 		$new    = self::get( $new_id );
 		if ( is_wp_error( $new ) || null === $new ) {
-			return new WP_Error( 'kennelflow_vet_db_error', __( 'Could not load new SOAP note.', 'kennelflow-vet' ) );
+			return new WP_Error( 'kfvet_db_error', __( 'Could not load new SOAP note.', 'kennelflow-vet' ) );
 		}
 
 		$audit_new         = $new;
@@ -288,6 +296,8 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 		} else {
 			KennelFlow_Vet_EMR_Audit::log( 'emr_soap_note', $new_id, 'create', null, $audit_new, $uid );
 		}
+
+		KennelFlow_Vet_Cache::bump_emr_cache();
 
 		return $new_id;
 	}
@@ -306,3 +316,5 @@ class KennelFlow_Vet_EMR_Soap_Notes {
 		return $body;
 	}
 }
+
+// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery

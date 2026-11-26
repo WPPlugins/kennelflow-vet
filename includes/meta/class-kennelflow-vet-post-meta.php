@@ -15,24 +15,24 @@ class KennelFlow_Vet_Post_Meta {
 	/**
 	 * Meta keys (stored with leading underscore).
 	 */
-	const PET_OWNER_USER_ID = '_kennelflow_vet_owner_user_id';
+	const PET_OWNER_USER_ID = '_kfvet_owner_user_id';
 
-	const ROOM_CAPACITY = '_kennelflow_vet_capacity';
+	const ROOM_CAPACITY = '_kfvet_capacity';
 
-	const BOOKING_PET_ID = '_kf_pet_id';
+	const BOOKING_PET_ID = '_kfvet_pet_id';
 
-	const BOOKING_ROOM_ID = '_kennelflow_vet_room_id';
+	const BOOKING_ROOM_ID = '_kfvet_room_id';
 
-	const BOOKING_START_GMT = '_kennelflow_vet_start_gmt';
+	const BOOKING_START_GMT = '_kfvet_start_gmt';
 
-	const BOOKING_END_GMT = '_kennelflow_vet_end_gmt';
+	const BOOKING_END_GMT = '_kfvet_end_gmt';
 
-	const BOOKING_STATUS = '_kennelflow_vet_status';
+	const BOOKING_STATUS = '_kfvet_status';
 
 	/**
 	 * boarding (room occupancy) | clinic (exam / visit; does not block room availability).
 	 */
-	const BOOKING_KIND = '_kennelflow_vet_booking_kind';
+	const BOOKING_KIND = '_kfvet_booking_kind';
 
 	/**
 	 * Hub: preferred clinician (WordPress user ID) from owner booking wizard.
@@ -40,20 +40,30 @@ class KennelFlow_Vet_Post_Meta {
 	const BOOKING_KF_CLINICIAN_ID = '_kf_clinician_id';
 
 	/** @var string JSON snapshot from KennelFlow_Vet_Boarding_Quote::build */
-	const BOOKING_BOARDING_QUOTE_JSON = '_kennelflow_vet_boarding_quote_json';
+	const BOOKING_BOARDING_QUOTE_JSON = '_kfvet_boarding_quote_json';
 
 	/** @var string quote_only|woocommerce|both — captured at booking time */
-	const BOOKING_BOARDING_PRICE_APPLICATION = '_kennelflow_vet_boarding_price_application';
+	const BOOKING_BOARDING_PRICE_APPLICATION = '_kfvet_boarding_price_application';
 
 	/** @var string JSON — pet_size, pet_count, flags */
-	const BOOKING_BOARDING_CHOICES_JSON = '_kennelflow_vet_boarding_choices_json';
+	const BOOKING_BOARDING_CHOICES_JSON = '_kfvet_boarding_choices_json';
 
 	/** @var string JSON — intake fields */
-	const BOOKING_BOARDING_INTAKE_JSON = '_kennelflow_vet_boarding_intake_json';
+	const BOOKING_BOARDING_INTAKE_JSON = '_kfvet_boarding_intake_json';
 
-	const BOOKING_BOARDING_INTERVIEW_REQUESTED = '_kennelflow_vet_boarding_interview_requested';
+	const BOOKING_BOARDING_INTERVIEW_REQUESTED = '_kfvet_boarding_interview_requested';
 
-	const BOOKING_WC_ORDER_ID = '_kennelflow_vet_wc_order_id';
+	const BOOKING_WC_ORDER_ID = '_kfvet_wc_order_id';
+
+	/**
+	 * Clinic visit reason (shared Hub key `_kf_reason_for_visit`).
+	 */
+	const BOOKING_REASON_FOR_VISIT = '_kf_reason_for_visit';
+
+	/**
+	 * Staff / clinical notes for clinic appointments (shared Hub key).
+	 */
+	const BOOKING_APPOINTMENT_NOTES = '_kf_appointment_notes';
 
 	/**
 	 * Register meta keys.
@@ -66,11 +76,11 @@ class KennelFlow_Vet_Post_Meta {
 		self::register_booking_meta();
 
 		/**
-		 * Fires after Vet Press post meta is registered.
+		 * Fires after KennelFlow Vet post meta is registered.
 		 *
 		 * @since 0.1.0
 		 */
-		do_action( 'kennelflow_vet_after_register_post_meta' );
+		do_action( 'kfvet_after_register_post_meta' );
 	}
 
 	/**
@@ -99,7 +109,7 @@ class KennelFlow_Vet_Post_Meta {
 	 */
 	protected static function register_room_meta() {
 		register_post_meta(
-			'kennelflow_vet_room',
+			'kfvet_room',
 			self::ROOM_CAPACITY,
 			array(
 				'type'              => 'integer',
@@ -277,6 +287,30 @@ class KennelFlow_Vet_Post_Meta {
 				'auth_callback'     => $auth_booking,
 			)
 		);
+
+		register_post_meta(
+			kennelflow_vet_get_booking_post_type(),
+			self::BOOKING_REASON_FOR_VISIT,
+			array(
+				'type'              => 'string',
+				'single'            => true,
+				'show_in_rest'      => true,
+				'sanitize_callback' => array( __CLASS__, 'sanitize_clinic_text' ),
+				'auth_callback'     => $auth_booking,
+			)
+		);
+
+		register_post_meta(
+			kennelflow_vet_get_booking_post_type(),
+			self::BOOKING_APPOINTMENT_NOTES,
+			array(
+				'type'              => 'string',
+				'single'            => true,
+				'show_in_rest'      => true,
+				'sanitize_callback' => array( __CLASS__, 'sanitize_clinic_text' ),
+				'auth_callback'     => $auth_booking,
+			)
+		);
 	}
 
 	/**
@@ -361,6 +395,16 @@ class KennelFlow_Vet_Post_Meta {
 			return 'boarding';
 		}
 		return $value;
+	}
+
+	/**
+	 * Sanitize clinic reason / appointment notes (textarea).
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_clinic_text( $value ) {
+		return sanitize_textarea_field( (string) $value );
 	}
 
 	/**

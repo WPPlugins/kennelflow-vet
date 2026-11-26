@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom InnoDB audit ledger (`$wpdb`); no WP CPT API.
+
 /**
  * Class KennelFlow_Vet_EMR_Audit
  */
@@ -568,7 +570,7 @@ class KennelFlow_Vet_EMR_Audit {
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
 
 		if ( ! is_array( $rows ) ) {
-			return array();
+			$rows = array();
 		}
 
 		wp_cache_set( $cache_key, $rows, 'kennelflow_vet_audit', 2 * MINUTE_IN_SECONDS );
@@ -632,3 +634,5 @@ class KennelFlow_Vet_EMR_Audit {
 		return substr( $s, 0, $max ) . '…';
 	}
 }
+
+// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
