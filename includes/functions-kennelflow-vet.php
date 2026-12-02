@@ -237,6 +237,17 @@ function kennelflow_vet_is_valid_db_identifier( $identifier ) {
 }
 
 /**
+ * Script dependencies for Vet React bundles that externalize React to WordPress core.
+ *
+ * Requires WordPress 6.6+ (`react-jsx-runtime` handle).
+ *
+ * @return string[]
+ */
+function kennelflow_vet_react_script_dependencies() {
+	return array( 'wp-element', 'react', 'react-dom', 'react-jsx-runtime' );
+}
+
+/**
  * Plugins screen: Live demo (full KennelFlow suite on InstaWP) and Get Premium links.
  *
  * @return void
