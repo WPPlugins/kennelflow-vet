@@ -4,7 +4,7 @@ Tags: pets, veterinary, clinic, bookings
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.2.16
+Stable tag: 0.2.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -156,16 +156,15 @@ The plugin stores clinical and booking data in your WordPress database and media
 
 == Changelog ==
 
-= 0.2.16 =
-* Security: Visit-photo REST (`GET /bookings/{id}/media`) requires a clinic staff booking/EMR capability or an explicit pet-owner match. Published bookings no longer grant media reads through the Subscriber `read` cap.
-* Security: The rooms and bookings REST check ignores letter case, so a capitalized route can no longer list published vet rooms, bookings, pet names, times, or notes.
+= 0.2.17 =
+* Security: Booking edits, visit photos, protected uploads, EMR timeline, audit log, and calendar access require a clinic staff capability or an explicit pet-owner match. Subscriber `read` and generic `edit_posts` no longer open those clinic records.
 
 Older entries: see `changelog.txt` in the plugin package.
 
 == Upgrade Notice ==
 
-= 0.2.16 =
-Security update: visit photos and rooms/bookings REST access are limited to clinic staff or the pet owner.
+= 0.2.17 =
+Security update: clinic bookings, visit photos, uploads, and EMR reads require clinic staff or the pet owner.
 
 == Developer Resources ==
 

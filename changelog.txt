@@ -2,6 +2,9 @@
 
 Earlier releases (readme.txt keeps the current Stable tag entry).
 
+= 0.2.17 =
+* Security: Booking edits, visit photos, protected uploads, EMR timeline, audit log, and calendar access require a clinic staff capability or an explicit pet-owner match. Subscriber `read` and generic `edit_posts` no longer open those clinic records. Thanks to kta1kri for the responsible reports.
+
 = 0.2.16 =
 * Security: consolidates the unpublished 0.2.14–0.2.15 REST hardening into one WordPress.org release. Visit-photo REST requires clinic staff or pet ownership, and the rooms/bookings REST check ignores letter case. Thanks to kta1kri for the responsible reports.
 

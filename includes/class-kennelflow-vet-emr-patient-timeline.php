@@ -98,39 +98,41 @@ class KennelFlow_Vet_EMR_Patient_Timeline {
 			);
 		}
 
-		$enc_rows = KennelFlow_Vet_EMR_Encounters::get_for_pet( $pet_post_id );
-		if ( is_wp_error( $enc_rows ) ) {
-			return $enc_rows;
-		}
-		foreach ( $enc_rows as $row ) {
-			$st       = (string) $row['status'];
-			$events[] = array(
-				'type'     => 'encounter',
-				'sort_gmt' => (string) $row['encounter_gmt'],
-				'label'    => sprintf(
-					/* translators: 1: status */
-					__( 'Clinical encounter (SOAP) — %s', 'kennelflow-vet' ),
-					$st
-				),
-				'detail'   => self::format_soap_detail( $row ),
-			);
-		}
-
-		$soap_rows = KennelFlow_Vet_EMR_Soap_Notes::get_for_pet( $pet_post_id );
-		if ( is_wp_error( $soap_rows ) ) {
-			return $soap_rows;
-		}
-		foreach ( $soap_rows as $row ) {
-			$snippet = wp_strip_all_tags( (string) $row['body'] );
-			if ( strlen( $snippet ) > 120 ) {
-				$snippet = substr( $snippet, 0, 117 ) . '…';
+		if ( current_user_can( KennelFlow_Vet_Capabilities::CAP_READ_SOAP ) ) {
+			$enc_rows = KennelFlow_Vet_EMR_Encounters::get_for_pet( $pet_post_id );
+			if ( is_wp_error( $enc_rows ) ) {
+				return $enc_rows;
 			}
-			$events[] = array(
-				'type'     => 'soap_legacy',
-				'sort_gmt' => (string) $row['created_gmt'],
-				'label'    => __( 'Legacy SOAP note (free text)', 'kennelflow-vet' ),
-				'detail'   => $snippet,
-			);
+			foreach ( $enc_rows as $row ) {
+				$st       = (string) $row['status'];
+				$events[] = array(
+					'type'     => 'encounter',
+					'sort_gmt' => (string) $row['encounter_gmt'],
+					'label'    => sprintf(
+						/* translators: 1: status */
+						__( 'Clinical encounter (SOAP) — %s', 'kennelflow-vet' ),
+						$st
+					),
+					'detail'   => self::format_soap_detail( $row ),
+				);
+			}
+
+			$soap_rows = KennelFlow_Vet_EMR_Soap_Notes::get_for_pet( $pet_post_id );
+			if ( is_wp_error( $soap_rows ) ) {
+				return $soap_rows;
+			}
+			foreach ( $soap_rows as $row ) {
+				$snippet = wp_strip_all_tags( (string) $row['body'] );
+				if ( strlen( $snippet ) > 120 ) {
+					$snippet = substr( $snippet, 0, 117 ) . '…';
+				}
+				$events[] = array(
+					'type'     => 'soap_legacy',
+					'sort_gmt' => (string) $row['created_gmt'],
+					'label'    => __( 'Legacy SOAP note (free text)', 'kennelflow-vet' ),
+					'detail'   => $snippet,
+				);
+			}
 		}
 
 		$cl_rows = KennelFlow_Vet_EMR_Clinical_Appointments::get_for_pet( $pet_post_id );

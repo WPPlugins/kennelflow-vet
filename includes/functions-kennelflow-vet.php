@@ -70,7 +70,7 @@ function kfvet_hub_owner_user_meta_key() {
 }
 
 /**
- * Resolved owner user ID for a pet (Vet meta first, then Hub meta).
+ * Resolved owner user ID for a pet (Hub meta first, then Vet meta).
  *
  * @param int $pet_id Pet post ID.
  * @return int
@@ -80,14 +80,27 @@ function kfvet_get_pet_owner_user_id( $pet_id ) {
 	if ( $pet_id < 1 ) {
 		return 0;
 	}
+
+	if ( function_exists( 'ltkf_get_pet_owner_user_id' ) ) {
+		$hub_uid = absint( ltkf_get_pet_owner_user_id( $pet_id ) );
+		if ( $hub_uid > 0 ) {
+			return $hub_uid;
+		}
+	}
+
+	$hub_uid = absint( get_post_meta( $pet_id, kfvet_hub_owner_user_meta_key(), true ) );
+	if ( $hub_uid > 0 ) {
+		return $hub_uid;
+	}
+
 	if ( class_exists( 'KennelFlow_Vet_Post_Meta' ) ) {
-		$vet_uid = (int) get_post_meta( $pet_id, KennelFlow_Vet_Post_Meta::PET_OWNER_USER_ID, true );
+		$vet_uid = absint( get_post_meta( $pet_id, KennelFlow_Vet_Post_Meta::PET_OWNER_USER_ID, true ) );
 		if ( $vet_uid > 0 ) {
 			return $vet_uid;
 		}
 	}
 
-	return (int) get_post_meta( $pet_id, kfvet_hub_owner_user_meta_key(), true );
+	return 0;
 }
 
 /**

@@ -727,6 +727,21 @@ class KennelFlow_Vet_REST_Bookings_Controller extends WP_REST_Controller {
 			$args['pet_count'] = 1;
 		}
 
+		$pet_id      = absint( get_post_meta( $post_id, KennelFlow_Vet_Post_Meta::BOOKING_PET_ID, true ) );
+		$stored_size = $this->stored_pet_size_slug( $pet_id );
+		if ( '' !== $stored_size ) {
+			$args['pet_size'] = $stored_size;
+			if ( empty( $pet_sizes ) ) {
+				$pet_sizes = array( $stored_size );
+			} else {
+				$pet_sizes[0] = $stored_size;
+			}
+			$args['pet_sizes'] = $pet_sizes;
+			if ( $pet_id > 0 ) {
+				$sizes_by_id[ (string) $pet_id ] = $stored_size;
+			}
+		}
+
 		$quote = KennelFlow_Vet_Boarding_Quote::build( $location_term_id, $start_gmt, $end_gmt, $args );
 		if ( is_wp_error( $quote ) ) {
 			return array();
@@ -844,5 +859,25 @@ class KennelFlow_Vet_REST_Bookings_Controller extends WP_REST_Controller {
 			return null;
 		}
 		return KennelFlow_Vet_Post_Meta::sanitize_booking_kind( (string) $value );
+	}
+
+	/**
+	 * Stored Hub pet size when a known meta key is present.
+	 *
+	 * @param int $pet_id Pet post ID.
+	 * @return string Sanitized size slug or empty.
+	 */
+	protected function stored_pet_size_slug( $pet_id ) {
+		$pet_id = absint( $pet_id );
+		if ( $pet_id < 1 ) {
+			return '';
+		}
+		foreach ( array( 'kf_pet_size', '_kf_pet_size', 'kf_size' ) as $key ) {
+			$raw = get_post_meta( $pet_id, $key, true );
+			if ( is_string( $raw ) && '' !== $raw ) {
+				return sanitize_key( $raw );
+			}
+		}
+		return '';
 	}
 }

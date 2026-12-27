@@ -79,7 +79,7 @@ class KennelFlow_Vet_Calendar_Access {
 			return KennelFlow_Vet_Capabilities::CAP_READ_EMR;
 		}
 
-		return 'edit_posts';
+		return KennelFlow_Vet_Capabilities::CAP_VIEW_BOOKINGS;
 	}
 
 	/**

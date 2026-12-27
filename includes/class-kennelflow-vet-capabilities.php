@@ -80,6 +80,7 @@ class KennelFlow_Vet_Capabilities {
 		add_filter( 'map_meta_cap', array( __CLASS__, 'map_meta_cap' ), 10, 4 );
 		add_filter( 'user_has_cap', array( __CLASS__, 'grant_implied_caps' ), 10, 4 );
 		add_filter( 'ltkf_user_can_view_hub_calendar', array( __CLASS__, 'filter_user_can_view_hub_calendar' ), 10, 2 );
+		add_filter( 'ltkf_hub_cpt_rest_allowed', array( __CLASS__, 'filter_hub_cpt_rest_allowed' ) );
 	}
 
 	/**
@@ -95,7 +96,6 @@ class KennelFlow_Vet_Capabilities {
 		}
 		self::register_roles();
 		$caps = array(
-			'edit_posts',
 			self::CAP_MANAGE_BOOKINGS,
 			self::CAP_READ_FACILITY,
 			self::CAP_VIEW_BOOKINGS,
@@ -111,6 +111,24 @@ class KennelFlow_Vet_Capabilities {
 			}
 		}
 		return $can;
+	}
+
+	/**
+	 * Hub pet/location REST: clinic staff without edit_others_posts.
+	 *
+	 * @param bool $allowed Prior result.
+	 * @return bool
+	 */
+	public static function filter_hub_cpt_rest_allowed( $allowed ) {
+		if ( $allowed ) {
+			return true;
+		}
+		return current_user_can( self::CAP_VIEW_BOOKINGS )
+			|| current_user_can( self::CAP_MANAGE_BOOKINGS )
+			|| current_user_can( self::CAP_READ_FACILITY )
+			|| current_user_can( self::CAP_EDIT_EMR )
+			|| current_user_can( self::CAP_READ_EMR )
+			|| current_user_can( 'manage_options' );
 	}
 
 	/**
@@ -277,7 +295,6 @@ class KennelFlow_Vet_Capabilities {
 		}
 
 		if ( ! empty( $allcaps[ self::CAP_EDIT_EMR ] )
-			|| ! empty( $allcaps[ self::CAP_MANAGE_BOOKINGS ] )
 			|| ! empty( $allcaps['manage_options'] ) ) {
 			$allcaps[ self::CAP_VIEW_AUDIT_LOG ] = true;
 		}
@@ -411,9 +428,6 @@ class KennelFlow_Vet_Capabilities {
 				}
 				if ( self::user_has_primitive_cap( $user_id, self::CAP_EDIT_EMR ) ) {
 					return array( self::CAP_EDIT_EMR );
-				}
-				if ( self::user_has_primitive_cap( $user_id, self::CAP_GROOMING_NOTES_EDIT ) ) {
-					return array( self::CAP_GROOMING_NOTES_EDIT );
 				}
 				return array( 'do_not_allow' );
 			}

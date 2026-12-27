@@ -283,6 +283,10 @@ class KennelFlow_Vet_Audit_Log_Table extends WP_List_Table {
 		if ( in_array( $action, array( 'create', 'status_set' ), true ) ) {
 			return '<span class="kfvet-audit-log-na">—</span>';
 		}
+		$etype = isset( $item['entity_type'] ) ? sanitize_key( (string) $item['entity_type'] ) : '';
+		if ( in_array( $etype, array( 'emr_soap_note', 'emr_encounter' ), true ) && ! current_user_can( KennelFlow_Vet_Capabilities::CAP_READ_SOAP ) ) {
+			return '<span class="kfvet-audit-log-na">' . esc_html__( 'SOAP value hidden', 'kennelflow-vet' ) . '</span>';
+		}
 		$raw = isset( $item['old_value'] ) ? (string) $item['old_value'] : '';
 		return '<pre class="kfvet-audit-log-cell">' . esc_html( self::clip_cell( $raw ) ) . '</pre>';
 	}

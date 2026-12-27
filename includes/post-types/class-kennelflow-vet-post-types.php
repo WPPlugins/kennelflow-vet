@@ -50,8 +50,7 @@ class KennelFlow_Vet_Post_Types {
 	 * @return bool
 	 */
 	public static function current_user_can_access_vet_cpt_rest() {
-		$allowed = current_user_can( 'edit_posts' )
-			|| current_user_can( KennelFlow_Vet_Capabilities::CAP_VIEW_BOOKINGS )
+		$allowed = current_user_can( KennelFlow_Vet_Capabilities::CAP_VIEW_BOOKINGS )
 			|| current_user_can( KennelFlow_Vet_Capabilities::CAP_MANAGE_BOOKINGS )
 			|| current_user_can( KennelFlow_Vet_Capabilities::CAP_READ_FACILITY )
 			|| current_user_can( KennelFlow_Vet_Capabilities::CAP_EDIT_EMR )
@@ -63,7 +62,7 @@ class KennelFlow_Vet_Post_Types {
 		 *
 		 * @since 0.2.12
 		 *
-		 * @param bool $allowed Default: staff with edit_posts or Vet booking/facility caps.
+		 * @param bool $allowed Default: Vet booking/facility/EMR caps. Contributors have `edit_posts` and must not pass.
 		 */
 		return (bool) kennelflow_vet_apply_filters( 'cpt_rest_allowed', $allowed );
 	}

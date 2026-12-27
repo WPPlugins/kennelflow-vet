@@ -117,8 +117,16 @@ class KennelFlow_Vet_Boarding_Commerce {
 			if ( empty( $cart_item[ self::CART_DATA_KEY ] ) || ! is_array( $cart_item[ self::CART_DATA_KEY ] ) ) {
 				continue;
 			}
-			$data  = $cart_item[ self::CART_DATA_KEY ];
-			$price = isset( $data['price'] ) ? (float) $data['price'] : 0;
+			$data       = $cart_item[ self::CART_DATA_KEY ];
+			$booking_id = isset( $data['booking_id'] ) ? absint( $data['booking_id'] ) : 0;
+			$price      = 0.0;
+			if ( $booking_id > 0 && class_exists( 'KennelFlow_Vet_Post_Meta' ) ) {
+				$raw     = get_post_meta( $booking_id, KennelFlow_Vet_Post_Meta::BOOKING_BOARDING_QUOTE_JSON, true );
+				$decoded = json_decode( (string) $raw, true );
+				if ( is_array( $decoded ) && isset( $decoded['total'] ) ) {
+					$price = (float) $decoded['total'];
+				}
+			}
 			if ( $price <= 0 ) {
 				continue;
 			}

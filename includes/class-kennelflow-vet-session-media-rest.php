@@ -253,10 +253,25 @@ class KennelFlow_Vet_Session_Media_REST {
 
 	/**
 	 * @param WP_REST_Request $request Request.
-	 * @return WP_REST_Response
+	 * @return WP_REST_Response|\WP_Error
 	 */
 	public static function delete_booking_media( $request ) {
-		$media_id = (int) $request['media_id'];
+		$booking_id = (int) $request['id'];
+		$media_id   = (int) $request['media_id'];
+		$owned      = false;
+		foreach ( KennelFlow_Vet_Session_Media_Db::get_media_rows( $booking_id ) as $row ) {
+			if ( isset( $row->id ) && (int) $row->id === $media_id ) {
+				$owned = true;
+				break;
+			}
+		}
+		if ( ! $owned ) {
+			return new WP_Error(
+				'kennelflow_vet_media_not_found',
+				__( 'Media not found for this booking.', 'kennelflow-vet' ),
+				array( 'status' => 404 )
+			);
+		}
 		KennelFlow_Vet_Session_Media_Db::delete_media_row( $media_id );
 		return rest_ensure_response( array( 'deleted' => true ) );
 	}

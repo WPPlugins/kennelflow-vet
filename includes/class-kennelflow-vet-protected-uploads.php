@@ -41,6 +41,8 @@ class KennelFlow_Vet_Protected_Uploads {
 		add_filter( 'wp_get_attachment_url', array( __CLASS__, 'filter_attachment_url' ), 10, 2 );
 		add_action( 'admin_init', array( __CLASS__, 'maybe_create_htaccess' ) );
 		add_action( 'wp_ajax_kfvet_download_medical', array( __CLASS__, 'ajax_download_medical' ) );
+		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'guard_protected_media_rest' ), 10, 3 );
+		add_filter( 'rest_prepare_attachment', array( __CLASS__, 'filter_rest_prepare_attachment' ), 10, 3 );
 	}
 
 	/**
@@ -154,7 +156,10 @@ class KennelFlow_Vet_Protected_Uploads {
 		if ( $attachment_id < 1 ) {
 			return false;
 		}
-		return (bool) get_post_meta( $attachment_id, self::META_PROTECTED, true );
+		if ( get_post_meta( $attachment_id, self::META_PROTECTED, true ) ) {
+			return true;
+		}
+		return (bool) get_post_meta( $attachment_id, '_kennelflow_vet_protected_attachment', true );
 	}
 
 	/**
@@ -168,7 +173,72 @@ class KennelFlow_Vet_Protected_Uploads {
 		if ( $attachment_id < 1 ) {
 			return 0;
 		}
-		return absint( get_post_meta( $attachment_id, self::META_PET_POST_ID, true ) );
+		$pet_id = absint( get_post_meta( $attachment_id, self::META_PET_POST_ID, true ) );
+		if ( $pet_id > 0 ) {
+			return $pet_id;
+		}
+		return absint( get_post_meta( $attachment_id, '_kennelflow_vet_medical_pet_id', true ) );
+	}
+
+	/**
+	 * Block REST reads of protected medical attachments unless the caller may access them.
+	 *
+	 * @param mixed            $result  Dispatch result.
+	 * @param WP_REST_Server   $server  Server.
+	 * @param WP_REST_Request  $request Request.
+	 * @return mixed
+	 */
+	public static function guard_protected_media_rest( $result, $server, $request ) {
+		unset( $server );
+		if ( null !== $result || ! $request instanceof WP_REST_Request ) {
+			return $result;
+		}
+		if ( 'OPTIONS' === $request->get_method() ) {
+			return $result;
+		}
+		$route = (string) $request->get_route();
+		if ( ! preg_match( '#^/wp/v2/media/(\d+)#i', $route, $matches ) ) {
+			return $result;
+		}
+		$attachment_id = absint( $matches[1] );
+		if ( $attachment_id < 1 || ! self::is_protected_attachment( $attachment_id ) ) {
+			return $result;
+		}
+		if ( self::user_can_access_medical_attachment( $attachment_id ) ) {
+			return $result;
+		}
+		return new WP_Error(
+			'kfvet_protected_media',
+			__( 'You do not have permission to view this file.', 'kennelflow-vet' ),
+			array( 'status' => is_user_logged_in() ? 403 : 401 )
+		);
+	}
+
+	/**
+	 * Hide protected attachments from REST collection/item payloads when unauthorized.
+	 *
+	 * @param WP_REST_Response $response Response.
+	 * @param WP_Post          $post     Attachment.
+	 * @param WP_REST_Request  $request  Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function filter_rest_prepare_attachment( $response, $post, $request ) {
+		unset( $request );
+		if ( ! $post instanceof WP_Post ) {
+			return $response;
+		}
+		$attachment_id = absint( $post->ID );
+		if ( $attachment_id < 1 || ! self::is_protected_attachment( $attachment_id ) ) {
+			return $response;
+		}
+		if ( self::user_can_access_medical_attachment( $attachment_id ) ) {
+			return $response;
+		}
+		return new WP_Error(
+			'kfvet_protected_media',
+			__( 'You do not have permission to view this file.', 'kennelflow-vet' ),
+			array( 'status' => is_user_logged_in() ? 403 : 401 )
+		);
 	}
 
 	/**
